@@ -1,0 +1,90 @@
+# VeezBot Robot
+
+Drive your robot from any browser: live video, sound and real-time control. **[veezbot.com](https://veezbot.com)**
+
+You create a robot on veezbot.com, install this app on the machine next to it, and anyone you invite can drive it.
+
+## Install
+
+First create a robot on [veezbot.com](https://veezbot.com) (Account → Robots) and copy its token.
+
+### Raspberry Pi
+
+For a robot with motors, servos or lights (GPIO) and the Pi camera. Either way, the robot installs under
+`/opt/veezbot`, starts on boot, shows up on veezbot.com and [updates by itself](#updates).
+
+#### When flashing the card
+
+Flash Raspberry Pi OS with [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (set its Wi-Fi there), then, on
+the card's boot partition, add to the end of `user-data`:
+
+```yaml
+runcmd:
+  - curl -fsSL https://github.com/veezbot/robot/releases/latest/download/install.sh | bash -s -- --token <your-robot-token>
+```
+
+The Pi installs the robot on its first boot (a few minutes). The token stays readable on the card, like the Wi-Fi
+password.
+
+#### On a running Pi
+
+```bash
+curl -fsSL https://github.com/veezbot/robot/releases/latest/download/install.sh | sudo bash -s -- --token <your-robot-token>
+```
+
+Run it again to change the token.
+
+| On the Pi | |
+|---|---|
+| `veezbot status` / `logs` / `version` | Service status, live logs, installed version |
+| `sudo veezbot update [x.y.z]` | Install a release now, without waiting for the automatic update |
+
+### Docker
+
+For an IP camera alone (video, sound, pan / tilt / zoom; no GPIO), from any Linux machine: a NAS, a server, the
+Frigate box.
+
+Get the [`docker-compose.yml`](docker/docker-compose.yml) of the latest release:
+
+```bash
+curl -fsSLO https://github.com/veezbot/robot/releases/latest/download/docker-compose.yml
+# fill in TOKEN and your camera (ONVIF_URL or RTSP_URL, see IP camera), then:
+docker compose up -d --build    # the first build takes a few minutes
+```
+
+The robot [updates by itself](#updates) like a Pi, the container keeps running. Logs:
+`docker compose exec robot /opt/veezbot/current/veezbot logs`.
+
+## IP camera
+
+Tell the robot where the camera is, then pick **RTSP** as the video and / or audio source in the robot's settings on
+veezbot.com.
+
+| | Pi: `/boot/veezbot.config.json` | Docker: `docker-compose.yml` |
+|---|---|---|
+| ONVIF camera: stream + pan / tilt / zoom | `"onvif": "http://user:password@host:port"` | `ONVIF_URL` |
+| Stream only: a camera without ONVIF, a Frigate / go2rtc restream | `"rtspUrl": "rtsp://user:password@host:554/stream"` | `RTSP_URL` |
+
+Set both to stream from a restream and keep pan / tilt / zoom. The credentials stay on the robot, never on
+veezbot.com.
+
+## Updates
+
+veezbot.com keeps the robot up to date by itself while it sleeps, or right away with **Update now**. If a new version
+never connects, the robot goes back to the previous one and you are notified. Turn automatic updates off in the
+robot's settings.
+
+## Development
+
+The Pi to deploy to goes in this repo's `scripts/.env` (`PI_USER`, `PI_HOST`, `PI_DIR`); once, here:
+`pnpm setup:ssh-key` installs a dedicated SSH key on it (asks its password once). Then, from the `workspace` repo:
+
+| Command | |
+|---|---|
+| `pnpm dev:robot:remote [dev\|stg\|prd]` | Build on save and run it on the Pi, against your local server or that env |
+| `pnpm pi:release [dev\|stg\|prd]` | Put the Pi back on its installed release |
+| `pnpm pi:mode` | Show whether the Pi runs the dev build or the release |
+| `porlocal run robot` | A mock robot (no hardware, no video) on the local server |
+
+Releases (maintainers): `pnpm ci-scripts release robot` tags `robot@x.y.z` and publishes the GitHub release
+(`robot.tar.gz`, `install.sh`, the `veezbot` CLI).
