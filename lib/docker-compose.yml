@@ -1,0 +1,34 @@
+# VeezBot robot without a Pi: an IP camera (ONVIF PTZ, RTSP video), no GPIO.
+#   1. Its values go in a .env next to this file (veezbot.com gives the command: Add a robot → Docker); all optional
+#   2. docker compose up -d --build     (the first build compiles ffmpeg: a few minutes, longer on ARM)
+#   3. Without a key: add the robot to your account from its page http://<this machine>:4320, or the code in
+#      docker compose logs robot
+#   4. Its camera: its Camera card on veezbot.com, its page, or ONVIF_URL / RTSP_URL in .env
+# The robot app installs itself into the `veezbot` volume on the first start and updates from veezbot.com like a Pi;
+# its identity (identity.key) lives there too: keep the volume, or the robot must be paired again.
+# veezbot.com shows this file to copy (robot-lib's DOCKER_COMPOSE bundles it): no value of its own in it.
+# The image only holds Node and ffmpeg: rebuild it with `docker compose build --pull` when you like, the app is kept.
+services:
+  robot:
+    build:
+      # Pinned to its release by scripts/build-release.mjs.
+      context: https://github.com/veezbot/robot.git#main
+      dockerfile: docker/Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      # From .env; an empty one is ignored (the robot's own config, set from its page or veezbot.com, applies)
+      VEEZBOT_ENROLL_KEY: ${VEEZBOT_ENROLL_KEY:-}   # vzk_…: joins your account on its first start
+      SERVER_URL: ${SERVER_URL:-}                   # empty: https://api.veezbot.com
+      ONVIF_URL: ${ONVIF_URL:-}                     # http://user:password@192.168.1.10:80: PTZ, and its stream address
+      RTSP_URL: ${RTSP_URL:-}                       # rtsp://…: a restream (go2rtc, Frigate) or a camera without ONVIF
+      VEEZBOT_VERSION: ${VEEZBOT_VERSION:-}         # 1.2.3: installed on the first start and when changed
+      VEEZBOT_CHANNEL: ${VEEZBOT_CHANNEL:-}         # stg or dev: the releases `veezbot update` follows (empty: prd)
+      IDENTITY_KEY: ${IDENTITY_KEY:-}               # 64 hex chars: its own key instead of the one generated in the volume
+    ports:
+      - "4320:4320"     # the robot's local page: status, pairing code, camera setup
+    volumes:
+      - veezbot:/opt/veezbot
+
+volumes:
+  veezbot:
