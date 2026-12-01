@@ -43,6 +43,12 @@ export function ssh(remoteCmd, { connectTimeout, input, silent, capture } = {}) 
  * Sets token and server in a robot config file on the Pi, keeping its other (local-only) keys. The JSON goes through
  * stdin, never through the shell: a printf template breaks on a `%` or `"` in the token.
  */
+/** The release's config file on the Pi: the SD card's (/boot/firmware) when there is one, since it wins; /boot otherwise. */
+export async function releaseConfigPath() {
+  const sd = '/boot/firmware/veezbot.config.json';
+  return (await ssh(`[ -f ${sd} ]`, { silent: true }).then(() => true, () => false)) ? sd : '/boot/veezbot.config.json';
+}
+
 export async function writeRobotConfig(path, { token, serverUrl }, { sudo = false } = {}) {
   const pre = sudo ? 'sudo ' : '';
   let current = {};

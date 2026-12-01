@@ -3,7 +3,11 @@ import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { LogService } from '../log/log.service';
 
-const CONFIG_PATH = process.env.VEEZBOT_CONFIG_PATH ?? join('/boot', 'veezbot.config.json');
+// Raspberry Pi OS Bookworm and later mount the FAT partition a PC sees at /boot/firmware; /boot is the root filesystem.
+// Both are read, the SD card's file last so a token written from a PC wins; install.sh writes to it when it exists.
+const CONFIG_PATHS = process.env.VEEZBOT_CONFIG_PATH
+  ? [process.env.VEEZBOT_CONFIG_PATH]
+  : [join('/boot', 'veezbot.config.json'), join('/boot', 'firmware', 'veezbot.config.json')];
 
 interface ConfigFile {
   token?: string;
@@ -18,7 +22,7 @@ function required(envKey: string, fileValue: string | undefined, label: string):
   return value;
 }
 
-/** Env + /boot/veezbot.config.json, read once at boot. Reads no child process: safe before the GPIO init. */
+/** Env + /boot/veezbot.config.json + /boot/firmware/veezbot.config.json, read once at boot. Reads no child process: safe before the GPIO init. */
 export class LocalConfigService {
   readonly token: string;
   readonly serverUrl: string;
@@ -41,8 +45,16 @@ export class LocalConfigService {
   }
 
   private loadFile(): ConfigFile {
-    if (!existsSync(CONFIG_PATH)) return {};
-    this.log.info(`Loaded from ${CONFIG_PATH}`);
-    return JSON.parse(readFileSync(CONFIG_PATH, 'utf-8')) as ConfigFile;
+    let config: ConfigFile = {};
+    for (const path of CONFIG_PATHS) {
+      if (!existsSync(path)) continue;
+      try {
+        config = { ...config, ...(JSON.parse(readFileSync(path, 'utf-8')) as ConfigFile) };
+      } catch (e) {
+        throw new Error(`Invalid config file ${path}: ${(e as Error).message}`);
+      }
+      this.log.info(`Loaded from ${path}`);
+    }
+    return config;
   }
 }

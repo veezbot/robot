@@ -7,7 +7,10 @@ set -euo pipefail
 REPO="${VEEZBOT_REPO:-veezbot/robot}"
 HOME_DIR=/opt/veezbot
 NODE_VERSION=22.22.2
+# The file the robot reads last: the one on the SD card's FAT partition (/boot/firmware, written from a PC) when there
+# is one, so the new token is not shadowed by it; /boot otherwise (root filesystem, chmod 600).
 CONFIG=/boot/veezbot.config.json
+[ -f /boot/firmware/veezbot.config.json ] && CONFIG=/boot/firmware/veezbot.config.json
 SERVER=https://api.veezbot.com
 TOKEN=""
 VERSION=""
@@ -61,7 +64,7 @@ if [ -n "$TOKEN" ]; then
     fs.writeFileSync(path + ".tmp", JSON.stringify({ ...current, serverUrl, token }, null, 2) + "\n");' \
     "$CONFIG" "$SERVER" "$TOKEN"
   mv "$CONFIG.tmp" "$CONFIG"
-  chmod 600 "$CONFIG"
+  chmod 600 "$CONFIG" 2>/dev/null || true  # no-op on the FAT partition
   echo "    $CONFIG written ($SERVER)"
 else
   echo "    keeping $CONFIG"

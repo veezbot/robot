@@ -60,7 +60,7 @@ The robot [updates by itself](#updates) like a Pi, the container keeps running. 
 Tell the robot where the camera is, then pick **RTSP** as the video and / or audio source in the robot's settings on
 veezbot.com.
 
-| | Pi: `/boot/veezbot.config.json` | Docker: `docker-compose.yml` |
+| | Pi: `veezbot.config.json` (`/boot`, or the SD card's boot partition) | Docker: `docker-compose.yml` |
 |---|---|---|
 | ONVIF camera: stream + pan / tilt / zoom | `"onvif": "http://user:password@host:port"` | `ONVIF_URL` |
 | Stream only: a camera without ONVIF, a Frigate / go2rtc restream | `"rtspUrl": "rtsp://user:password@host:554/stream"` | `RTSP_URL` |

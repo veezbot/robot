@@ -21,7 +21,7 @@ src/
 ├── main.ts    # Manual DI, hardware init, graceful shutdown
 ├── lifecycle.ts # Component contract (start(config)/stop()) + frozen RuntimeConfig
 ├── notifier.ts  # Typed in-process events (Notifier<T>)
-├── config/    # local-config (env + /boot/veezbot.config.json, MOCK) + remote-config (fetched on each wake)
+├── config/    # local-config (env + /boot and /boot/firmware veezbot.config.json, MOCK) + remote-config (fetched on each wake)
 ├── socket/    # Socket.IO client → /robot namespace; handle() validates server payloads
 ├── state/     # Desired vs actual state, reconcile()
 ├── action/    # Server actions (wake, sleep, reboot, update) → StateService
