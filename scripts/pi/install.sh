@@ -7,10 +7,6 @@ set -euo pipefail
 REPO="${VEEZBOT_REPO:-veezbot/robot}"
 HOME_DIR=/opt/veezbot
 NODE_VERSION=22.22.2
-# The file the robot reads last: the one on the SD card's FAT partition (/boot/firmware, written from a PC) when there
-# is one, so the new token is not shadowed by it; /boot otherwise (root filesystem, chmod 600).
-CONFIG=/boot/veezbot.config.json
-[ -f /boot/firmware/veezbot.config.json ] && CONFIG=/boot/firmware/veezbot.config.json
 SERVER=https://api.veezbot.com
 TOKEN=""
 VERSION=""
@@ -28,7 +24,11 @@ while [ $# -gt 0 ]; do
 done
 
 [ "$(id -u)" = 0 ] || die "run as root (… | sudo bash -s -- --token <token>)"
-[ -n "$TOKEN" ] || [ -f "$CONFIG" ] || die "--token <token> required (your robot's token on veezbot.com)"
+
+asset_url() { # <file>: an asset of --version's release, or of the latest one
+  if [ -n "$VERSION" ]; then echo "https://github.com/$REPO/releases/download/robot%40$VERSION/$1"
+  else echo "https://github.com/$REPO/releases/latest/download/$1"; fi
+}
 
 case "$(uname -m)" in
   aarch64) ARCH=arm64 ;;
@@ -55,25 +55,22 @@ if [ "$("$HOME_DIR/node/bin/node" --version 2>/dev/null || true)" != "v$NODE_VER
 fi
 
 step "[3/5] Config"
+# The release's Node CLI writes it (`veezbot config set`): one implementation of where the file goes and how it merges.
+# No release is installed yet, and `veezbot update` below needs the config to connect: the CLI is fetched on its own.
+NODE_CLI="$(mktemp)"
+trap 'rm -f "$NODE_CLI"' EXIT
+curl -fsSL "$(asset_url cli.js)" -o "$NODE_CLI" || die "no cli.js in that release: a version older than the Node CLI"
+node_cli() { "$HOME_DIR/node/bin/node" "$NODE_CLI" "$@"; }
 if [ -n "$TOKEN" ]; then
-  # JSON-escaped by node: the token and URL go in as data, never as shell or JSON syntax. The file's other
-  # (local-only) keys are kept: a new token must not wipe them.
-  "$HOME_DIR/node/bin/node" -e '
-    const fs = require("fs"); const [path, serverUrl, token] = process.argv.slice(1);
-    let current = {}; try { current = JSON.parse(fs.readFileSync(path, "utf8")); } catch {}
-    fs.writeFileSync(path + ".tmp", JSON.stringify({ ...current, serverUrl, token }, null, 2) + "\n");' \
-    "$CONFIG" "$SERVER" "$TOKEN"
-  mv "$CONFIG.tmp" "$CONFIG"
-  chmod 600 "$CONFIG" 2>/dev/null || true  # no-op on the FAT partition
-  echo "    $CONFIG written ($SERVER)"
+  node_cli config set --token "$TOKEN" --server-url "$SERVER" | sed 's/^/    /'
+elif node_cli status --json | grep -q '"tokenSet": true'; then
+  echo "    keeping the current config"
 else
-  echo "    keeping $CONFIG"
+  die "--token <token> required (your robot's token on veezbot.com)"
 fi
 
 step "[4/5] veezbot command and service"
-if [ -n "$VERSION" ]; then CLI_URL="https://github.com/$REPO/releases/download/robot%40$VERSION/veezbot"
-else CLI_URL="https://github.com/$REPO/releases/latest/download/veezbot"; fi
-curl -fsSL "$CLI_URL" -o /usr/local/bin/veezbot
+curl -fsSL "$(asset_url veezbot)" -o /usr/local/bin/veezbot
 chmod 755 /usr/local/bin/veezbot
 
 cat > /etc/systemd/system/veezbot.service <<EOF

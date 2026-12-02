@@ -15,4 +15,8 @@ Public WebSocket contract robot <-> server (zod schemas, types via `z.infer`), a
   keeps older robots in maintenance and updates them. An additive change (optional field, new event) bumps nothing.
 - Never changed, even with a bump: the handshake `auth` and `action:execute` `update` (payload, ack). They are how a
   robot in maintenance gets updated.
+- `src/ops/`: the op registry (`OPS`), the one source for every entry point (CLI, later REST, MCP, docs).
+  `<Name>Op = defineOp({ name: 'robot.x.y', input, output, runsOn, audience, secrets })` in `<domain>.ops.ts`, added
+  to `OPS`; flat entry points take string / number / boolean fields only (`opFields`). Contract only: handlers live
+  with the executor (`implement()`), all called through `OpDispatcher.run` (input and output validated).
 - `RobotConfig` stays lean (pins, ptz, audio, video): the server maps its `ControlConfig` to it before sending.

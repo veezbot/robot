@@ -30,18 +30,21 @@ const pkg = JSON.parse(readFileSync(join(ROBOT_DIR, 'package.json'), 'utf-8'));
 const native = pkg.optionalDependencies;
 
 console.log(`==> Bundling robot ${version}`);
-await build({
-  entryPoints: [join(ROBOT_DIR, 'src', 'main.ts')],
-  outfile: join(STAGE, 'main.js'),
-  bundle: true,
-  platform: 'node',
-  target: 'node22',
-  format: 'cjs',
-  sourcemap: true,
-  external: Object.keys(native),
-  define: { __VEEZBOT_VERSION__: JSON.stringify(version) },
-  logLevel: 'warning',
-});
+// main.js: the app. cli.js: the Node CLI scripts/pi/veezbot hands the registry's ops to (install.sh fetches it alone).
+for (const [entry, out] of [[join('src', 'main.ts'), 'main.js'], [join('src', 'cli', 'main.ts'), 'cli.js']]) {
+  await build({
+    entryPoints: [join(ROBOT_DIR, entry)],
+    outfile: join(STAGE, out),
+    bundle: true,
+    platform: 'node',
+    target: 'node22',
+    format: 'cjs',
+    sourcemap: true,
+    external: Object.keys(native),
+    define: { __VEEZBOT_VERSION__: JSON.stringify(version) },
+    logLevel: 'warning',
+  });
+}
 
 // Optional: a module that fails to compile (no pigpio lib) leaves the robot on its mock / fail-graceful paths.
 writeFileSync(join(STAGE, 'package.json'), `${JSON.stringify({
@@ -58,10 +61,11 @@ console.log('==> Packing');
 execFileSync('tar', ['-czf', 'robot.tar.gz', '-C', 'robot', '.'], { cwd: OUT, stdio: 'inherit' });
 copyFileSync(join(SCRIPTS_DIR, 'pi', 'install.sh'), join(OUT, 'install.sh'));
 copyFileSync(join(SCRIPTS_DIR, 'pi', 'veezbot'), join(OUT, 'veezbot'));
+copyFileSync(join(STAGE, 'cli.js'), join(OUT, 'cli.js'));
 
 // The image a Docker robot builds comes from this release's tag: later Dockerfile changes reach it with a newer compose.
 const COMPOSE_REF = 'robot.git#main';
 const compose = readFileSync(join(ROBOT_DIR, 'docker', 'docker-compose.yml'), 'utf-8');
 if (!compose.includes(COMPOSE_REF)) throw new Error(`docker/docker-compose.yml: ${COMPOSE_REF} not found, cannot pin the build`);
 writeFileSync(join(OUT, 'docker-compose.yml'), compose.replace(COMPOSE_REF, `robot.git#robot@${version}`));
-console.log(`==> release/robot.tar.gz, release/install.sh, release/veezbot, release/docker-compose.yml (${version})`);
+console.log(`==> release/robot.tar.gz, release/install.sh, release/veezbot, release/cli.js, release/docker-compose.yml (${version})`);

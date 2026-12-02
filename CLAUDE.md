@@ -3,7 +3,7 @@
 Sibling checkout of `workspace/` (dev commands, env: `../workspace/CLAUDE.md`). pnpm workspace with `lib/`
 (`@veezbot/robot-lib`, consumed by server and web through `link:`). Deploy to the Pi: `pnpm deploy:dist` (the `veezbot-dev`
 service, own config; disables the release's `veezbot` until `pnpm pi:mode release`).
-Releases: `pnpm build:release` (esbuild bundle + `scripts/pi/install.sh` + `scripts/pi/veezbot` → `release/`), attached
+Releases: `pnpm build:release` (esbuild bundles `main.js` + `cli.js`, `scripts/pi/install.sh` + `scripts/pi/veezbot` → `release/`), attached
 to the GitHub release by `.github/workflows/release-robot.yml`. The Pi layout (`/opt/veezbot/releases/<v>`, `current`)
 is the CLI's: the app only reads `VEEZBOT_HOME` paths from `src/update/update-files.ts`.
 Docker robot (no Pi): `docker/Dockerfile` (also the `ffmpeg-bin` target of `ffmpeg/build.sh`) builds only the runtime;
@@ -21,7 +21,9 @@ src/
 ├── main.ts    # Manual DI, hardware init, graceful shutdown
 ├── lifecycle.ts # Component contract (start(config)/stop()) + frozen RuntimeConfig
 ├── notifier.ts  # Typed in-process events (Notifier<T>)
-├── config/    # local-config (env + /boot and /boot/firmware veezbot.config.json, MOCK) + remote-config (fetched on each wake)
+├── config/    # config-file (paths, merge, write) + local-config (env + files, MOCK) + remote-config (fetched on each wake)
+├── ops/       # Handlers of the registry's `runsOn: 'robot'` ops (lib/src/ops)
+├── cli/       # Node CLI (cli.js): a command per robot op, built from the registry; scripts/pi/veezbot forwards to it
 ├── socket/    # Socket.IO client → /robot namespace; handle() validates server payloads
 ├── state/     # Desired vs actual state, reconcile()
 ├── action/    # Server actions (wake, sleep, reboot, update) → StateService
@@ -52,6 +54,11 @@ src/
 - **Optional hardware**: missing hardware (no pigpio, no INA219) is a normal setup, logged as info, never an error;
   the server config decides what is used (`pins`, `ptz`, `audio`, `video`). The local config holds only what the server
   must never send: secrets and local sources (URLs the robot opens). Scripts writing it merge (`writeRobotConfig`)
+
+- **Ops**: an action someone triggers on the robot (CLI, later the server relay and the local page) is an op of the
+  registry (`lib/src/ops`, `defineOp`), implemented in `src/ops/` with `implement()`; entry points are built from
+  the registry, never a hand-written command. Bash (`scripts/pi/*`) only bootstraps (install.sh, before Node) or
+  updates (`veezbot update`, outside the release so it can roll a broken one back); it calls the Node CLI otherwise
 
 ## Conventions
 

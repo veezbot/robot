@@ -36,8 +36,10 @@ Run it again to change the token.
 
 | On the Pi | |
 |---|---|
-| `veezbot status` / `logs` / `version` | Service status, live logs, installed version |
+| `veezbot status` / `logs` / `version` | Service and robot status (config, last connection), live logs, installed version |
 | `sudo veezbot update [x.y.z]` | Install a release now, without waiting for the automatic update |
+| `sudo veezbot config set --token … --rtsp-url …` | Change the local config (applied on the next start) |
+| `veezbot help` / `veezbot <command> --help` | Every command and its options; `--json` on any of them for scripts |
 
 ### Docker
 
@@ -60,7 +62,10 @@ The robot [updates by itself](#updates) like a Pi, the container keeps running. 
 Tell the robot where the camera is, then pick **RTSP** as the video and / or audio source in the robot's settings on
 veezbot.com.
 
-| | Pi: `veezbot.config.json` (`/boot`, or the SD card's boot partition) | Docker: `docker-compose.yml` |
+On a Pi: `sudo veezbot config set --onvif … --rtsp-url …`, or edit `veezbot.config.json` (`/boot`, or the SD card's
+boot partition from a PC).
+
+| | Pi: `veezbot.config.json` | Docker: `docker-compose.yml` |
 |---|---|---|
 | ONVIF camera: stream + pan / tilt / zoom | `"onvif": "http://user:password@host:port"` | `ONVIF_URL` |
 | Stream only: a camera without ONVIF, a Frigate / go2rtc restream | `"rtspUrl": "rtsp://user:password@host:554/stream"` | `RTSP_URL` |
@@ -87,4 +92,4 @@ The Pi to deploy to goes in this repo's `scripts/.env` (`PI_USER`, `PI_HOST`, `P
 | `porlocal run robot` | A mock robot (no hardware, no video) on the local server |
 
 Releases (maintainers): `pnpm ci-scripts release robot` tags `robot@x.y.z` and publishes the GitHub release
-(`robot.tar.gz`, `install.sh`, the `veezbot` CLI).
+(`robot.tar.gz`, `install.sh`, the `veezbot` CLI and its Node part `cli.js`).
