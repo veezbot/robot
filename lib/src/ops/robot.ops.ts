@@ -14,7 +14,7 @@ export const RobotStatusOp = defineOp({
       files:      z.array(z.object({ path: z.string(), state: z.enum(['loaded', 'missing', 'unreadable']) })),
       /** Env vars set for this process, overriding the files. */
       env:        z.array(z.string()),
-      serverUrl:  z.string().nullable(),
+      serverUrl:  z.string(),
       rtspUrlSet: z.boolean(),
       onvifSet:   z.boolean(),
     }),
@@ -37,7 +37,7 @@ export const RobotConfigSetOp = defineOp({
   summary:     'Write the robot\'s local config (server, camera, identity); applied on the next start',
   description: 'Merged into the existing file: fields left out are kept, an empty camera URL removes it.',
   input: z.object({
-    serverUrl: z.url().optional().describe('The veezbot server, e.g. https://api.veezbot.com'),
+    serverUrl: z.url().optional().describe('The veezbot server (default https://api.veezbot.com)'),
     identityKey: z.string().regex(ED25519_HEX_RE, '64 hex characters').optional()
       .describe('A private key (hex seed) to give the robot a known identity; left out, it generates its own'),
     rtspUrl:   z.url().nullable().optional().describe('rtsp://user:password@host:554/stream (empty: removed)'),

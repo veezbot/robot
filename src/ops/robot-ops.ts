@@ -1,6 +1,6 @@
 // VeezBot - veezbot.com
 import { implement, OpHandler, RobotCameraDiscoverOp, RobotCameraProbeOp, RobotConfigSetOp, RobotStatusOp } from '@veezbot/robot-lib';
-import { CONFIG_ENV, effectiveValue, LocalConfigKey, mergeConfigFiles, readConfigFiles, writeConfigFile } from '../config/config-file';
+import { CONFIG_ENV, effectiveServerUrl, effectiveValue, LocalConfigKey, mergeConfigFiles, readConfigFiles, writeConfigFile } from '../config/config-file';
 import { readConnectedMarker } from '../update/update-files';
 import { RUNTIME } from '../runtime';
 import { VERSION } from '../version';
@@ -24,8 +24,8 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
       runtime: RUNTIME,
       config:  {
         files:      reads.map(({ path, state }) => ({ path, state })),
-        env:        Object.values(CONFIG_ENV).filter((name) => process.env[name] !== undefined),
-        serverUrl:  effectiveValue('serverUrl', file) ?? null,
+        env:        Object.values(CONFIG_ENV).filter((name) => Boolean(process.env[name])),
+        serverUrl:  effectiveServerUrl(file),
         rtspUrlSet: isSet('rtspUrl'),
         onvifSet:   isSet('onvif'),
       },

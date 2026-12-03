@@ -62,9 +62,16 @@ export function mergeConfigFiles(reads: readonly ConfigFileRead[]): LocalConfigF
   return reads.reduce<LocalConfigFile>((config, read) => ({ ...config, ...read.values }), {});
 }
 
-/** The env var when set, the files otherwise. */
+/** Where a robot connects when nothing else is set: a fresh install, a compose file without SERVER_URL. */
+export const DEFAULT_SERVER_URL = 'https://api.veezbot.com';
+
+/** The env var when set, the files otherwise. Empty counts as unset: a compose file's `SERVER_URL:` must not hide the file's. */
 export function effectiveValue(key: LocalConfigKey, file: LocalConfigFile): string | undefined {
-  return process.env[CONFIG_ENV[key]] ?? file[key];
+  return process.env[CONFIG_ENV[key]] || file[key] || undefined;
+}
+
+export function effectiveServerUrl(file: LocalConfigFile): string {
+  return effectiveValue('serverUrl', file) ?? DEFAULT_SERVER_URL;
 }
 
 /**

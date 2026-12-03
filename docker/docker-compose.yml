@@ -14,8 +14,8 @@ services:
     init: true
     restart: unless-stopped
     environment:
-      SERVER_URL: https://api.veezbot.com
       ONVIF_URL: http://user:password@192.168.1.10:80
+      # SERVER_URL: https://api.veezbot.com                      # the default; another veezbot server
       # RTSP_URL: rtsp://user:password@192.168.1.10:554/stream   # a restream (go2rtc, Frigate) or a camera without ONVIF
       # VEEZBOT_VERSION: 1.2.3                                    # installed on the first start and when changed
       # IDENTITY_KEY: <64 hex chars>                              # its own key instead of the one generated in the volume

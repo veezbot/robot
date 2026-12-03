@@ -1,13 +1,7 @@
 // VeezBot - veezbot.com
 import { LogService } from '../log/log.service';
 import { loadIdentity, IDENTITY_FILE, type RobotIdentity } from '../identity/identity';
-import { CONFIG_ENV, effectiveValue, LocalConfigFile, LocalConfigKey, mergeConfigFiles, readConfigFiles } from './config-file';
-
-function required(key: LocalConfigKey, file: LocalConfigFile): string {
-  const value = effectiveValue(key, file);
-  if (!value) throw new Error(`Missing config: ${key} (env: ${CONFIG_ENV[key]}, file: ${key}; sudo veezbot config set --help)`);
-  return value;
-}
+import { effectiveServerUrl, effectiveValue, LocalConfigFile, mergeConfigFiles, readConfigFiles } from './config-file';
 
 /** Env + the config files (config-file.ts), read once at boot. Reads no child process: safe before the GPIO init. */
 export class LocalConfigService {
@@ -25,12 +19,13 @@ export class LocalConfigService {
     const { identity, created } = loadIdentity(effectiveValue('identityKey', file));
     this.identity  = identity;
     this.log.info(`Identity ${identity.fingerprint} (${created ? `generated: ${IDENTITY_FILE}` : identity.source}), public key ${identity.publicKey}`);
-    this.serverUrl = required('serverUrl', file);
+    // Never missing: a robot that can't start can't show its local page either, where the address gets fixed.
+    this.serverUrl = effectiveServerUrl(file);
     this.mock      = process.env['MOCK'] === 'true';
     this.rtspUrl   = effectiveValue('rtspUrl', file) ?? null;
     this.onvifUrl  = effectiveValue('onvif', file) ?? null;
     const set = (v: string | null) => (v ? 'set' : 'none');
-    this.log.info(`serverUrl=${this.serverUrl} rtsp=${set(this.rtspUrl)} onvif=${set(this.onvifUrl)}${this.mock ? ' (mock)' : ''}`);
+    this.log.info(`serverUrl=${this.serverUrl}${effectiveValue('serverUrl', file) ? '' : ' (default)'} rtsp=${set(this.rtspUrl)} onvif=${set(this.onvifUrl)}${this.mock ? ' (mock)' : ''}`);
   }
 
   private loadFiles(): LocalConfigFile {
