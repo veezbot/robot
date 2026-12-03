@@ -22,11 +22,16 @@ export interface Op<I extends z.ZodObject = z.ZodObject, O extends z.ZodType = z
   destructive: boolean;
   /** Changes nothing (MCP readOnlyHint): the only ops a locked entry point offers, e.g. the local page of a paired robot. */
   readOnly: boolean;
+  /**
+   * Only in maintenance where physical presence is checked (the local page: jumper, SD card file, MAINTENANCE=1).
+   * The CLI, run as root on the robot itself, offers it anyway.
+   */
+  maintenance: boolean;
 }
 
 type OpSpec<I extends z.ZodObject, O extends z.ZodType> =
-  Omit<Op<I, O>, 'secrets' | 'destructive' | 'readOnly'> &
-  { secrets?: readonly (keyof z.input<I> & string)[]; destructive?: boolean; readOnly?: boolean };
+  Omit<Op<I, O>, 'secrets' | 'destructive' | 'readOnly' | 'maintenance'> &
+  { secrets?: readonly (keyof z.input<I> & string)[]; destructive?: boolean; readOnly?: boolean; maintenance?: boolean };
 
 const OP_NAME = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$/;
 
@@ -37,7 +42,13 @@ export function defineOp<I extends z.ZodObject, O extends z.ZodType>(spec: OpSpe
     if (!(key in spec.input.shape)) throw new Error(`Op ${spec.name}: secret "${key}" is not an input field`);
   }
   if (spec.readOnly && spec.destructive) throw new Error(`Op ${spec.name}: read-only and destructive`);
-  return { ...spec, secrets: spec.secrets ?? [], destructive: spec.destructive ?? false, readOnly: spec.readOnly ?? false };
+  return {
+    ...spec,
+    secrets:     spec.secrets ?? [],
+    destructive: spec.destructive ?? false,
+    readOnly:    spec.readOnly ?? false,
+    maintenance: spec.maintenance ?? false,
+  };
 }
 
 export const OpErrorCode = {
@@ -46,6 +57,8 @@ export const OpErrorCode = {
   PermissionDenied: 'permission_denied',
   /** The entry point is locked for changes (a paired robot's local page): read-only ops only. */
   Locked:           'locked',
+  /** Allowed in maintenance only (jumper, SD card file, MAINTENANCE=1). */
+  NotInMaintenance: 'not_in_maintenance',
   Internal:         'internal',
 } as const;
 

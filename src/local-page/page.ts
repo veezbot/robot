@@ -30,6 +30,8 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
   .tabs { display: flex; gap: 6px; margin-bottom: 4px; } .tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
   ul { list-style: none; padding: 0; margin: 8px 0 0; } li button { width: 100%; text-align: left; margin-top: 6px; }
   .msg { margin-top: 10px; white-space: pre-wrap; } [hidden] { display: none !important; }
+  .danger { border-color: var(--bad); color: var(--bad); } .banner { border-color: var(--accent); }
+  pre { max-height: 360px; overflow: auto; font: 12px/1.4 ui-monospace, monospace; background: var(--bg); padding: 10px; border-radius: 8px; white-space: pre-wrap; }
 </style>
 </head>
 <body>
@@ -40,6 +42,19 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
   <section id="replaced" hidden>
     <h2 class="bad">Disconnected: identity used elsewhere</h2>
     <p class="muted">Another device or process connected with this robot's identity (a copied SD card, a second install) and took its place. Stop the other one, then restart this robot.</p>
+  </section>
+
+  <section id="maintenance" class="banner" hidden>
+    <h2>Maintenance</h2>
+    <p class="muted" id="maintenance-why"></p>
+    <div class="row">
+      <button type="button" id="identity-reset">New identity (pair again)</button>
+      <button type="button" class="danger" id="factory-reset">Factory reset</button>
+      <button type="button" id="show-logs">Show logs</button>
+      <button type="button" id="leave" hidden>Leave maintenance</button>
+    </div>
+    <pre id="logs" hidden></pre>
+    <div class="msg" id="maintenance-msg"></div>
   </section>
 
   <section id="locked" hidden>
@@ -115,6 +130,12 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
     $('subtitle').textContent = state.host + ' · version ' + s.version;
     $('replaced').hidden = !state.replaced;
     $('locked').hidden = !state.locked || state.paired === null;
+    const m = state.maintenance;
+    $('maintenance').hidden = !m.active;
+    if (m.active) {
+      $('maintenance-why').textContent = MAINTENANCE_WHY[m.trigger] || '';
+      $('leave').hidden = !state.ops.includes('robot.maintenance.leave') || !['file', 'held'].includes(m.trigger);
+    }
 
     $('pairing').hidden = !state.code;
     if (state.code) {
@@ -143,6 +164,36 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
     u.password = encodeURIComponent($('onvif-password').value);
     return { onvif: u.toString().replace(/\\/$/, '') };
   }
+
+  const MAINTENANCE_WHY = {
+    env:    'MAINTENANCE=1 is set: remove it, then restart, to leave.',
+    jumper: 'The jumper (GPIO 26, header pins 37 and 39) is in place: remove it, then restart, to leave.',
+    file:   'Entered with the veezbot-maintenance file of the SD card (now removed).',
+    held:   'Entered with the jumper held 3 seconds.',
+  };
+
+  function maintenanceMessage(text, cls) { const m = $('maintenance-msg'); m.textContent = text; m.className = 'msg ' + (cls || ''); }
+
+  async function restartingOp(op, confirmText, done) {
+    if (confirmText && !confirm(confirmText)) return;
+    try {
+      await call(op);
+      maintenanceMessage(done + ' The robot restarts…', 'ok');
+      setTimeout(refresh, 4000);
+    } catch (e) { maintenanceMessage(e.message, 'bad'); }
+  }
+
+  $('identity-reset').addEventListener('click', () => restartingOp('robot.identity.reset',
+    'Give this robot a new identity? The account it belongs to loses it; it then shows a new pairing code.', 'New identity.'));
+  $('factory-reset').addEventListener('click', () => restartingOp('robot.reset',
+    'Factory reset? The server address, the camera and the identity are forgotten.', 'Reset.'));
+  $('leave').addEventListener('click', () => restartingOp('robot.maintenance.leave', null, 'Maintenance left.'));
+  $('show-logs').addEventListener('click', async () => {
+    try {
+      const { data } = await call('robot.logs', { lines: 300 });
+      const pre = $('logs'); pre.hidden = false; pre.textContent = data.lines.join('\\n'); pre.scrollTop = pre.scrollHeight;
+    } catch (e) { maintenanceMessage(e.message, 'bad'); }
+  });
 
   function message(text, cls) { const m = $('camera-msg'); m.textContent = text; m.className = 'msg ' + (cls || ''); }
 

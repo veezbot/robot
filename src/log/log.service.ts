@@ -1,4 +1,12 @@
 // VeezBot - veezbot.com
+const KEPT_LINES = 2_000;
+const recent: string[] = [];
+
+/** The process's latest lines, for its local page (journald or Docker keep the full log). */
+export function recentLogs(count: number): string[] {
+  return recent.slice(-count);
+}
+
 export class LogService {
   constructor(private readonly scope?: string) {}
 
@@ -20,6 +28,9 @@ export class LogService {
   }
 
   private format(level: string, message: string): string {
-    return `[${new Date().toISOString()}] ${level} ${this.scope ? `[${this.scope}] ` : ''}${message}`;
+    const line = `[${new Date().toISOString()}] ${level} ${this.scope ? `[${this.scope}] ` : ''}${message}`;
+    recent.push(line);
+    if (recent.length > KEPT_LINES) recent.splice(0, recent.length - KEPT_LINES);
+    return line;
   }
 }

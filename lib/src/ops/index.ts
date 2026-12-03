@@ -2,15 +2,20 @@
 import type { Op } from './op';
 import { RobotConfigSetOp, RobotStatusOp } from './robot.ops';
 import { RobotCameraDiscoverOp, RobotCameraProbeOp } from './camera.ops';
+import { RobotIdentityResetOp, RobotLogsOp, RobotMaintenanceLeaveOp, RobotResetOp } from './maintenance.ops';
 
 export * from './op';
 export * from './dispatch';
 export * from './fields';
 export * from './robot.ops';
 export * from './camera.ops';
+export * from './maintenance.ops';
 
 /** Every op, whoever runs it: the entry points (CLI, REST, MCP, docs) are built by walking this list. */
-export const OPS: readonly Op<any, any>[] = [RobotStatusOp, RobotConfigSetOp, RobotCameraProbeOp, RobotCameraDiscoverOp];
+export const OPS: readonly Op<any, any>[] = [
+  RobotStatusOp, RobotConfigSetOp, RobotCameraProbeOp, RobotCameraDiscoverOp,
+  RobotMaintenanceLeaveOp, RobotIdentityResetOp, RobotResetOp, RobotLogsOp,
+];
 
 const names = OPS.map((op) => op.name);
 const duplicate = names.find((name, i) => names.indexOf(name) !== i);

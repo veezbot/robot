@@ -25,6 +25,7 @@ src/
 ├── identity/  # Ed25519 key pair: IDENTITY_KEY / identityKey, else generated once in $VEEZBOT_HOME/identity.key
 ├── pairing/   # Unknown identity: waits on /pairing, shows its code (log box + QR), back to /robot once claimed; PairingState
 ├── local-page/ # HTTP page on the LAN (port 80, Docker 4320, LOCAL_PAGE_PORT) + mDNS veezbot-xxxx.local: runs ops, read-only unless unpaired
+├── maintenance/ # Physical presence: GPIO 26 jumper (boot or held 3 s), SD card file, MAINTENANCE=1; marker in VEEZBOT_HOME
 ├── ops/       # Handlers of the registry's `runsOn: 'robot'` ops (lib/src/ops)
 ├── cli/       # Node CLI (cli.js): a command per robot op, built from the registry; scripts/pi/veezbot forwards to it
 ├── socket/    # Socket.IO client → /robot namespace, auth signed per connection (signed-auth); handle() validates server payloads
@@ -72,7 +73,8 @@ src/
   through as plain arguments
 - Pins: only the configured ones are driven; rest = their `defaultValue`, not 0
 - Local page: every action is an op through the dispatcher, never its own logic; a write op restarts the app to apply
-  it; only `readOnly` ops while the robot is paired (or its pairing unknown)
+  it; only `readOnly` ops while the robot is paired (or its pairing unknown), `maintenance` ops only in maintenance,
+  everything in maintenance
 - Fail-fast on a broken identity (`InvalidSignature`), pairing on an unknown one (`UnknownRobot`), fail-gracefully on
   hardware (return `null`, log, continue). No shared secret: the publish token comes from the server per connection
 - Config is immutable once loaded — services read it, never write it

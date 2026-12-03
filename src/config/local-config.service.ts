@@ -13,6 +13,8 @@ export class LocalConfigService {
   readonly rtspUrl: string | null;
   /** The IP camera, `http://user:password@host:port` (ONVIF): its PTZ, and its stream without `rtspUrl`. Local only. */
   readonly onvifUrl: string | null;
+  /** GPIO 26 read as the maintenance jumper, unless a HAT needs it (`maintenanceJumper: off`). */
+  readonly maintenanceJumper: boolean;
 
   constructor(private readonly log: LogService) {
     const file = this.loadFiles();
@@ -24,6 +26,7 @@ export class LocalConfigService {
     this.mock      = process.env['MOCK'] === 'true';
     this.rtspUrl   = effectiveValue('rtspUrl', file) ?? null;
     this.onvifUrl  = effectiveValue('onvif', file) ?? null;
+    this.maintenanceJumper = effectiveValue('maintenanceJumper', file) !== 'off';
     const set = (v: string | null) => (v ? 'set' : 'none');
     this.log.info(`serverUrl=${this.serverUrl}${effectiveValue('serverUrl', file) ? '' : ' (default)'} rtsp=${set(this.rtspUrl)} onvif=${set(this.onvifUrl)}${this.mock ? ' (mock)' : ''}`);
   }

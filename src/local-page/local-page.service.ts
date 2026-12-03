@@ -2,9 +2,10 @@
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http';
 import { hostname } from 'os';
 import QRCode from 'qrcode';
-import { OpDispatcher, OpError, OpErrorCode } from '@veezbot/robot-lib';
+import { Op, OpDispatcher, OpError, OpErrorCode } from '@veezbot/robot-lib';
 import { LogService } from '../log/log.service';
 import { PairingService } from '../pairing/pairing.service';
+import { MaintenanceService } from '../maintenance/maintenance.service';
 import { RUNTIME } from '../runtime';
 import { LOCAL_PAGE_HTML } from './page';
 import { publishMdns } from './mdns';
@@ -17,7 +18,7 @@ const RESTART_DELAY_MS = 500;
 
 /**
  * The robot's own page, on its network: status, pairing code, camera setup. Every action is a registry op run through
- * the dispatcher, like the CLI. Locked to read-only ops unless the server said this robot is unpaired.
+ * the dispatcher, like the CLI. Locked to read-only ops unless the server said this robot is unpaired; maintenance unlocks everything.
  */
 export class LocalPageService {
   private readonly server: Server;
@@ -27,6 +28,7 @@ export class LocalPageService {
   constructor(
     private readonly dispatcher: OpDispatcher,
     private readonly pairing: PairingService,
+    private readonly maintenance: MaintenanceService,
     fingerprint: string,
     /** Applies a changed local config: the supervisor (systemd, docker-entrypoint.sh) starts the app again. */
     private readonly restart: (reason: string) => void,
@@ -52,8 +54,15 @@ export class LocalPageService {
     this.server.close();
   }
 
+  /** Changes refused: a paired robot (or one whose pairing is unknown yet), unless in maintenance. */
   private get locked(): boolean {
-    return this.pairing.state.paired !== false;
+    return this.pairing.state.paired !== false && !this.maintenance.state.active;
+  }
+
+  private allowed(op: Op): boolean {
+    if (op.audience !== 'user') return false;
+    if (op.maintenance && !this.maintenance.state.active) return false;
+    return !this.locked || op.readOnly;
   }
 
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -67,7 +76,7 @@ export class LocalPageService {
       send(res, 404, { error: { code: 'not_found', message: 'Not found' } });
     } catch (e) {
       const body = e instanceof OpError ? e.toBody() : { code: OpErrorCode.Internal, message: (e as Error).message ?? String(e) };
-      send(res, e instanceof OpError && e.code === OpErrorCode.InvalidInput ? 400 : 500, { error: body });
+      send(res, e instanceof OpError ? (e.code === OpErrorCode.Internal ? 500 : 400) : 500, { error: body });
     }
   }
 
@@ -79,9 +88,10 @@ export class LocalPageService {
       paired,
       online,
       replaced,
+      maintenance: this.maintenance.state,
       code:   code && { ...code, qr: await QRCode.toString(code.url, { type: 'svg', margin: 1 }) },
       status: await this.dispatcher.run('robot.status', {}),
-      ops:    this.dispatcher.ops.filter((op) => op.audience === 'user' && (!this.locked || op.readOnly)).map((op) => op.name),
+      ops:    this.dispatcher.ops.filter((op) => this.allowed(op)).map((op) => op.name),
     };
   }
 
@@ -92,8 +102,13 @@ export class LocalPageService {
     }
     const op = this.dispatcher.ops.find((candidate) => candidate.name === name && candidate.audience === 'user');
     if (!op) throw new OpError(OpErrorCode.UnknownOp, `Unknown op ${name}`);
-    if (this.locked && !op.readOnly) {
-      throw new OpError(OpErrorCode.Locked, 'This robot is paired: its local page is read-only', 'change it from veezbot.com, or put it in maintenance');
+    if (op.maintenance && !this.maintenance.state.active) {
+      throw new OpError(OpErrorCode.NotInMaintenance, `${name} needs the robot in maintenance`,
+        'short GPIO 26 to GND (header pins 37 and 39) for 3 s, or put an empty veezbot-maintenance file on the SD card');
+    }
+    if (!this.allowed(op)) {
+      const why = this.pairing.state.paired ? 'This robot is paired' : 'The server has not said this robot is unpaired yet';
+      throw new OpError(OpErrorCode.Locked, `${why}: its local page is read-only`, 'change it from veezbot.com, or put it in maintenance');
     }
     const input = parseJson(await readBody(req));
     this.log.info(`Op ${name} from ${req.socket.remoteAddress}`);

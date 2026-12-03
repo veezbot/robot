@@ -7,16 +7,24 @@ export interface GpioHandle {
   servoWrite(pulseWidth: number): void;
 }
 
-type GpioClass = new (pin: number, options: { mode: number }) => GpioHandle;
+export interface GpioInput {
+  digitalRead(): number;
+}
+
+type GpioClass = new (pin: number, options: { mode: number; pullUpDown?: number }) => GpioHandle & GpioInput;
 
 class MockGpio implements GpioHandle {
   digitalWrite(_level: number) {}
   pwmWrite(_value: number) {}
   servoWrite(_pulseWidth: number) {}
+  /** High: a pulled-up input nothing shorts. */
+  digitalRead() { return 1; }
 }
 
 let Gpio: GpioClass | null = null;
 let outputMode = 0;
+let inputMode  = 0;
+let pullUp     = 0;
 let terminate: (() => void) | null = null;
 
 /**
@@ -35,6 +43,8 @@ export function initGpio(mock: boolean, log: LogService): void {
     pigpio.initialize();
     Gpio       = pigpio.Gpio;
     outputMode = pigpio.Gpio.OUTPUT;
+    inputMode  = pigpio.Gpio.INPUT;
+    pullUp     = pigpio.Gpio.PUD_UP;
     terminate  = () => pigpio.terminate();
     log.info('pigpio initialized (hardware mode)');
   } catch (err) {
@@ -50,6 +60,12 @@ export function terminateGpio(): void {
 
 export function gpioAvailable(): boolean {
   return Gpio !== null;
+}
+
+/** An input with the internal pull-up: reads 0 while shorted to GND. */
+export function openInputPin(bcmPin: number): GpioInput {
+  if (!Gpio) throw new Error('GPIO unavailable (pigpio failed to load)');
+  return new Gpio(bcmPin, { mode: inputMode, pullUpDown: pullUp });
 }
 
 export function openPin(bcmPin: number): GpioHandle {

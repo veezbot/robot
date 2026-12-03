@@ -42,6 +42,8 @@ export const RobotConfigSetOp = defineOp({
       .describe('A private key (hex seed) to give the robot a known identity; left out, it generates its own'),
     rtspUrl:   z.url().nullable().optional().describe('rtsp://user:password@host:554/stream (empty: removed)'),
     onvif:     z.url().nullable().optional().describe('http://user:password@host:port (empty: removed)'),
+    maintenanceJumper: z.enum(['on', 'off']).optional()
+      .describe('off: GPIO 26 is not read as the maintenance jumper (a HAT using it); the SD card file still works'),
   }).refine((input) => Object.values(input).some((v) => v !== undefined), 'Nothing to set'),
   output: z.object({
     path:    z.string(),

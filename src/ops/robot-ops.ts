@@ -1,12 +1,28 @@
 // VeezBot - veezbot.com
-import { implement, OpHandler, RobotCameraDiscoverOp, RobotCameraProbeOp, RobotConfigSetOp, RobotStatusOp } from '@veezbot/robot-lib';
+import { existsSync, rmSync } from 'fs';
+import {
+  implement, OpError, OpErrorCode, OpHandler, RobotCameraDiscoverOp, RobotCameraProbeOp, RobotConfigSetOp, RobotIdentityResetOp,
+  RobotLogsOp, RobotMaintenanceLeaveOp, RobotResetOp, RobotStatusOp,
+} from '@veezbot/robot-lib';
 import { CONFIG_ENV, effectiveServerUrl, effectiveValue, LocalConfigKey, mergeConfigFiles, readConfigFiles, writeConfigFile } from '../config/config-file';
 import { readConnectedMarker } from '../update/update-files';
 import { RUNTIME } from '../runtime';
 import { VERSION } from '../version';
-import { readIdentity } from '../identity/identity';
+import { IDENTITY_FILE, readIdentity } from '../identity/identity';
+import { recentLogs } from '../log/log.service';
+import { clearMarker } from '../maintenance/maintenance-files';
 import { probeCamera } from '../camera/camera-probe';
 import { discoverCameras } from '../camera/ws-discovery';
+
+/** The generated key file and the configured key: what a new identity, or a reset, removes. */
+function removeIdentity(): string[] {
+  if (process.env[CONFIG_ENV.identityKey]) {
+    throw new OpError(OpErrorCode.InvalidInput, `The identity comes from ${CONFIG_ENV.identityKey}`, 'Remove it from the environment (the compose file), then restart');
+  }
+  const removed = writeConfigFile({ identityKey: null }).changed.map(String);
+  if (existsSync(IDENTITY_FILE)) { rmSync(IDENTITY_FILE); removed.push(IDENTITY_FILE); }
+  return removed;
+}
 
 function identityStatus(configured: string | undefined) {
   const identity = readIdentity(configured);
@@ -39,4 +55,24 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
   implement(RobotCameraProbeOp, async (input) => probeCamera(input)),
 
   implement(RobotCameraDiscoverOp, async () => ({ cameras: await discoverCameras() })),
+
+  implement(RobotMaintenanceLeaveOp, async () => {
+    if (!clearMarker()) {
+      throw new OpError(OpErrorCode.NotInMaintenance, 'Not in maintenance by the SD card file or a held jumper',
+        'A jumper at boot or MAINTENANCE=1: remove it, then restart');
+    }
+    return { left: true };
+  }),
+
+  implement(RobotIdentityResetOp, async () => ({ removed: removeIdentity() })),
+
+  implement(RobotResetOp, async () => {
+    const removed = removeIdentity();
+    const others = (Object.keys(CONFIG_ENV) as LocalConfigKey[]).filter((key) => key !== 'identityKey');
+    removed.push(...writeConfigFile(Object.fromEntries(others.map((key) => [key, null]))).changed);
+    if (clearMarker()) removed.push('maintenance');
+    return { removed };
+  }),
+
+  implement(RobotLogsOp, async ({ lines }) => ({ lines: recentLogs(lines) })),
 ];

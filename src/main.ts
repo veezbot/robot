@@ -25,6 +25,7 @@ import { RUNTIME } from './runtime';
 import { OpDispatcher } from '@veezbot/robot-lib';
 import { ROBOT_OP_HANDLERS } from './ops/robot-ops';
 import { LocalPageService } from './local-page/local-page.service';
+import { MaintenanceService } from './maintenance/maintenance.service';
 
 /** Past this, a stuck teardown no longer holds the exit (systemd would SIGKILL us later anyway). */
 const SHUTDOWN_TIMEOUT_MS = 8_000;
@@ -34,6 +35,8 @@ log.info(`VeezBot Robot ${VERSION}`);
 
 const localConfig = new LocalConfigService(log.child('config'));
 initGpio(localConfig.mock, log.child('gpio'));
+const maintenance = new MaintenanceService(localConfig.maintenanceJumper, log.child('maintenance'));
+maintenance.start();
 
 // Publishers a crash or a SIGKILL left behind still hold the camera. No shell: pkill never matches itself.
 for (const pattern of ['rpicam-vid', 'ffmpeg-whip', 'libcamera']) spawnSync('pkill', ['-f', pattern]);
@@ -42,7 +45,7 @@ const health       = new HealthRegistry();
 const command      = new CommandService(log.child('command'));
 const socket       = new SocketService(localConfig, log.child('socket'));
 const pairing      = new PairingService(socket, localConfig, log.child('pairing'));
-const localPage    = new LocalPageService(new OpDispatcher(ROBOT_OP_HANDLERS), pairing, localConfig.identity.fingerprint,
+const localPage    = new LocalPageService(new OpDispatcher(ROBOT_OP_HANDLERS), pairing, maintenance, localConfig.identity.fingerprint,
   (reason) => void shutdown(reason), log.child('local-page'));
 localPage.start();
 const remoteConfig = new RemoteConfigService(socket, log.child('remote-config'));
@@ -68,6 +71,7 @@ async function shutdown(reason: string, then: 'exit' | 'reboot' = 'exit', code =
   await state.request('asleep', 'shutdown');
   socket.close();
   localPage.stop();
+  maintenance.stop();
   terminateGpio();
   clearTimeout(timeout);
   if (then === 'reboot' && RUNTIME === 'docker') {

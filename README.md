@@ -46,6 +46,23 @@ on veezbot.com (the robot's General tab): it disconnects and shows a new code to
 | `sudo veezbot config set --rtsp-url … --onvif …` | Change the local config (applied on the next start) |
 | `veezbot help` / `veezbot <command> --help` | Every command and its options; `--json` on any of them for scripts |
 
+#### Maintenance
+
+Takes a paired robot back without its account: its page then offers everything again, a new identity (to pair it
+again) and a factory reset included. Proves someone is at the robot:
+
+- **Jumper**: GPIO 26 to GND, header pins 37 and 39 (inner row, the last two pins at the USB ports' end): in place at
+  boot, or held 3 s while running (a screwdriver's tip will do). Leave it: remove it, then restart.
+- **SD card**: an empty file named `veezbot-maintenance` next to `veezbot.config.json`; removed once read, the
+  page's **Leave maintenance** ends it.
+
+```
+ pin 37  GPIO 26  o o  pin 38
+ pin 39  GND      o o  pin 40     <- end of the header next to the USB ports
+```
+
+GPIO 26 is never driven, whatever the robot's config. A HAT that uses it: `sudo veezbot config set --maintenance-jumper off`.
+
 ### Docker
 
 For an IP camera alone (video, sound, pan / tilt / zoom; no GPIO), from any Linux machine: a NAS, a server, the
@@ -66,7 +83,8 @@ the volume pairs it again. To set the key yourself (provisioning several robots)
 `IDENTITY_KEY`; the robot then pairs once with that key like any other.
 
 The robot [updates by itself](#updates) like a Pi, the container keeps running. Logs:
-`docker compose exec robot /opt/veezbot/current/veezbot logs`.
+`docker compose exec robot /opt/veezbot/current/veezbot logs`. [Maintenance](#maintenance): `MAINTENANCE: "1"` in the
+compose file (no jumper in a container).
 
 ## IP camera
 

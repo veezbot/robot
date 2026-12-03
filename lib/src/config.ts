@@ -9,8 +9,18 @@ export const RobotConfigEvent = {
 export const PinOpSchema = z.enum(['digital', 'pwm', 'servo']);
 export type PinOp = z.infer<typeof PinOpSchema>;
 
+/**
+ * The maintenance jumper's pin (BCM; header pin 37, right above the GND of pin 39): never driven, whatever the config.
+ * Not GPIO 21 at the header's corner: robots drive motors on 20 / 21, and I2S sound HATs take 18-21.
+ */
+export const MAINTENANCE_GPIO = 26;
+
+/** A GPIO a config may drive (BCM number). */
+export const GpioPinSchema = z.number().int().min(0)
+  .refine((pin) => pin !== MAINTENANCE_GPIO, `GPIO ${MAINTENANCE_GPIO} is reserved for the maintenance jumper`);
+
 export const PinConfigSchema = z.object({
-  pin:          z.number(),
+  pin:          GpioPinSchema,
   op:           PinOpSchema,
   defaultValue: z.number(),
 });

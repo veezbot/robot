@@ -8,12 +8,15 @@ export interface LocalConfigFile {
   serverUrl?: string;
   rtspUrl?:   string;
   onvif?:     string;
+  /** `off`: the maintenance jumper's GPIO is not read (a HAT uses it). */
+  maintenanceJumper?: 'on' | 'off';
 }
 export type LocalConfigKey = keyof LocalConfigFile;
 
 /** Env overrides the files (Docker sets them in its compose file). */
 export const CONFIG_ENV: Record<LocalConfigKey, string> = {
   identityKey: 'IDENTITY_KEY', serverUrl: 'SERVER_URL', rtspUrl: 'RTSP_URL', onvif: 'ONVIF_URL',
+  maintenanceJumper: 'MAINTENANCE_JUMPER',
 };
 
 // Raspberry Pi OS Bookworm and later mount the FAT partition a PC sees at /boot/firmware; /boot is the root filesystem.
@@ -21,7 +24,7 @@ const ROOT_FILE = '/boot/veezbot.config.json';
 const SD_FILE   = '/boot/firmware/veezbot.config.json';
 
 /** Read in this order, the last one winning: a value written on the SD card from a PC beats the installed one. */
-function configPaths(): string[] {
+export function configPaths(): string[] {
   const own = process.env.VEEZBOT_CONFIG_PATH;
   return own ? [own] : [ROOT_FILE, SD_FILE];
 }
