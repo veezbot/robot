@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run directly ON the Pi.
-# Usage: SERVER_URL=http://... TOKEN=... bash scripts/run.sh
+# Usage: SERVER_URL=http://... [IDENTITY_KEY=...] bash scripts/run.sh (no key: generated once, then paired by code)
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -11,5 +11,5 @@ export NVM_DIR="$HOME/.nvm"
 
 NODE_BIN="$(which node)"
 
-exec sudo -E SERVER_URL="$SERVER_URL" TOKEN="$TOKEN" \
+exec sudo -E SERVER_URL="$SERVER_URL" \
   "$NODE_BIN" --enable-source-maps "$ROBOT_DIR/dist/main.js"

@@ -4,6 +4,12 @@ import { CONFIG_ENV, effectiveValue, LocalConfigKey, mergeConfigFiles, readConfi
 import { readConnectedMarker } from '../update/update-files';
 import { RUNTIME } from '../runtime';
 import { VERSION } from '../version';
+import { readIdentity } from '../identity/identity';
+
+function identityStatus(configured: string | undefined) {
+  const identity = readIdentity(configured);
+  return identity && { publicKey: identity.publicKey, fingerprint: identity.fingerprint, source: identity.source };
+}
 
 /** The handlers of every `runsOn: 'robot'` op: the CLI runs them here, other entry points will relay to them. */
 export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
@@ -18,10 +24,10 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
         files:      reads.map(({ path, state }) => ({ path, state })),
         env:        Object.values(CONFIG_ENV).filter((name) => process.env[name] !== undefined),
         serverUrl:  effectiveValue('serverUrl', file) ?? null,
-        tokenSet:   isSet('token'),
         rtspUrlSet: isSet('rtspUrl'),
         onvifSet:   isSet('onvif'),
       },
+      identity:       identityStatus(effectiveValue('identityKey', file)),
       lastConnection: readConnectedMarker(),
     };
   }),

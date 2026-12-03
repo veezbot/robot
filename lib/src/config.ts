@@ -63,6 +63,8 @@ export const RobotConfigInitSchema = z.object({
   robotId:       z.string(),
   videoWhipUrl:  z.string(),
   audioWhipUrl:  z.string(),
+  /** The WHIP `Authorization` of this connection only: void once it closes, never a lasting secret in ffmpeg's args. */
+  publishToken:  z.string(),
   config:        RobotConfigSchema,
 });
 export type RobotConfigInit = z.infer<typeof RobotConfigInitSchema>;

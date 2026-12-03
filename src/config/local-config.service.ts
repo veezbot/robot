@@ -1,5 +1,6 @@
 // VeezBot - veezbot.com
 import { LogService } from '../log/log.service';
+import { loadIdentity, IDENTITY_FILE, type RobotIdentity } from '../identity/identity';
 import { CONFIG_ENV, effectiveValue, LocalConfigFile, LocalConfigKey, mergeConfigFiles, readConfigFiles } from './config-file';
 
 function required(key: LocalConfigKey, file: LocalConfigFile): string {
@@ -10,7 +11,7 @@ function required(key: LocalConfigKey, file: LocalConfigFile): string {
 
 /** Env + the config files (config-file.ts), read once at boot. Reads no child process: safe before the GPIO init. */
 export class LocalConfigService {
-  readonly token: string;
+  readonly identity: RobotIdentity;
   readonly serverUrl: string;
   /** No hardware: mock GPIO, no stream publisher. */
   readonly mock: boolean;
@@ -21,7 +22,9 @@ export class LocalConfigService {
 
   constructor(private readonly log: LogService) {
     const file = this.loadFiles();
-    this.token     = required('token', file);
+    const { identity, created } = loadIdentity(effectiveValue('identityKey', file));
+    this.identity  = identity;
+    this.log.info(`Identity ${identity.fingerprint} (${created ? `generated: ${IDENTITY_FILE}` : identity.source}), public key ${identity.publicKey}`);
     this.serverUrl = required('serverUrl', file);
     this.mock      = process.env['MOCK'] === 'true';
     this.rtspUrl   = effectiveValue('rtspUrl', file) ?? null;

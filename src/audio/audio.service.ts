@@ -29,7 +29,7 @@ export class AudioService implements Component {
   private readonly stream: FfmpegStream;
 
   constructor(
-    private readonly localConfig: LocalConfigService,
+    localConfig: LocalConfigService,
     private readonly rtsp: RtspUrl,
     command: CommandService,
     private readonly health: HealthRegistry,
@@ -46,7 +46,7 @@ export class AudioService implements Component {
       this.log.info('No audio configured, not started');
       return;
     }
-    const spec = await this.spec(audio, config.audioWhipUrl);
+    const spec = await this.spec(audio, config.audioWhipUrl, config.publishToken);
     if (!spec) return;
     this.log.info(`Source: ${audio.source ?? 'alsa'}`);
     await this.stream.start(spec);
@@ -57,8 +57,7 @@ export class AudioService implements Component {
   }
 
   /** `null`: nothing to publish, the reason reported as the component's problem. */
-  private async spec(audio: AudioConfig, whipUrl: string): Promise<StreamSpec | null> {
-    const token = this.localConfig.token;
+  private async spec(audio: AudioConfig, whipUrl: string, token: string): Promise<StreamSpec | null> {
     if (audio.source !== 'rtsp') return alsaSpec(audio.alsaDevice, whipUrl, token);
     const url = await rtspOrReport(this.rtsp, this.name, this.health, this.log);
     return url ? rtspSpec(url, whipUrl, token) : null;

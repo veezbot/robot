@@ -4,7 +4,7 @@ import { OpError, OpErrorCode } from '@veezbot/robot-lib';
 
 /** The local config: only what the server must never send (secrets, URLs the robot opens). */
 export interface LocalConfigFile {
-  token?:     string;
+  identityKey?: string;
   serverUrl?: string;
   rtspUrl?:   string;
   onvif?:     string;
@@ -13,14 +13,14 @@ export type LocalConfigKey = keyof LocalConfigFile;
 
 /** Env overrides the files (Docker sets them in its compose file). */
 export const CONFIG_ENV: Record<LocalConfigKey, string> = {
-  token: 'TOKEN', serverUrl: 'SERVER_URL', rtspUrl: 'RTSP_URL', onvif: 'ONVIF_URL',
+  identityKey: 'IDENTITY_KEY', serverUrl: 'SERVER_URL', rtspUrl: 'RTSP_URL', onvif: 'ONVIF_URL',
 };
 
 // Raspberry Pi OS Bookworm and later mount the FAT partition a PC sees at /boot/firmware; /boot is the root filesystem.
 const ROOT_FILE = '/boot/veezbot.config.json';
 const SD_FILE   = '/boot/firmware/veezbot.config.json';
 
-/** Read in this order, the last one winning: a token written on the SD card from a PC beats the installed one. */
+/** Read in this order, the last one winning: a value written on the SD card from a PC beats the installed one. */
 function configPaths(): string[] {
   const own = process.env.VEEZBOT_CONFIG_PATH;
   return own ? [own] : [ROOT_FILE, SD_FILE];
@@ -99,7 +99,7 @@ export function writeConfigFile(patch: { [K in LocalConfigKey]?: string | null }
 function write(path: string, values: Record<string, unknown>): void {
   const tmp = `${path}.tmp`;
   try {
-    // 600: it holds the token. Ignored on the FAT partition, which has no permissions.
+    // 600: it may hold secrets (camera credentials, an identity key). Ignored on the FAT partition, which has no permissions.
     writeFileSync(tmp, `${JSON.stringify(values, null, 2)}\n`, { mode: 0o600 });
     renameSync(tmp, path);
   } catch (e) {

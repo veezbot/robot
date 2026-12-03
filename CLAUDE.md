@@ -22,9 +22,11 @@ src/
 ├── lifecycle.ts # Component contract (start(config)/stop()) + frozen RuntimeConfig
 ├── notifier.ts  # Typed in-process events (Notifier<T>)
 ├── config/    # config-file (paths, merge, write) + local-config (env + files, MOCK) + remote-config (fetched on each wake)
+├── identity/  # Ed25519 key pair: IDENTITY_KEY / identityKey, else generated once in $VEEZBOT_HOME/identity.key
+├── pairing/   # Unknown identity: waits on /pairing, shows its code (log box + QR), back to /robot once claimed
 ├── ops/       # Handlers of the registry's `runsOn: 'robot'` ops (lib/src/ops)
 ├── cli/       # Node CLI (cli.js): a command per robot op, built from the registry; scripts/pi/veezbot forwards to it
-├── socket/    # Socket.IO client → /robot namespace; handle() validates server payloads
+├── socket/    # Socket.IO client → /robot namespace, auth signed per connection (signed-auth); handle() validates server payloads
 ├── state/     # Desired vs actual state, reconcile()
 ├── action/    # Server actions (wake, sleep, reboot, update) → StateService
 ├── update/    # Starts `veezbot update` (scripts/pi/veezbot) detached; files shared with the CLI under /opt/veezbot
@@ -65,8 +67,9 @@ src/
 - Files: `<domain>.service.ts` — one service per file
 - Header: every `.ts` / `.mjs` file starts with `// VeezBot - veezbot.com` (line 1, or line 2 under a shebang); no other generic header
 - Server → robot events: `socket.handle(event, Schema, handler)` with the lib's zod schema, never a raw `on`
-- Child processes: `CommandService.spawn(bin, args)`, never a shell: server values (URLs, devices) and the token go
+- Child processes: `CommandService.spawn(bin, args)`, never a shell: server values (URLs, devices) and secrets go
   through as plain arguments
 - Pins: only the configured ones are driven; rest = their `defaultValue`, not 0
-- Fail-fast on auth errors, fail-gracefully on hardware (return `null`, log, continue)
+- Fail-fast on a broken identity (`InvalidSignature`), pairing on an unknown one (`UnknownRobot`), fail-gracefully on
+  hardware (return `null`, log, continue). No shared secret: the publish token comes from the server per connection
 - Config is immutable once loaded — services read it, never write it

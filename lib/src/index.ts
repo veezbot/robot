@@ -7,4 +7,6 @@ export * from './config';
 export * from './control';
 export * from './chat';
 export * from './protocol';
+export * from './identity';
+export * from './pairing';
 export * from './ops';

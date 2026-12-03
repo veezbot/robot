@@ -1,5 +1,6 @@
 // VeezBot - veezbot.com
 import { z } from 'zod';
+import { ED25519_HEX_RE } from '../identity';
 import { defineOp } from './op';
 
 export const RobotStatusOp = defineOp({
@@ -14,10 +15,16 @@ export const RobotStatusOp = defineOp({
       /** Env vars set for this process, overriding the files. */
       env:        z.array(z.string()),
       serverUrl:  z.string().nullable(),
-      tokenSet:   z.boolean(),
       rtspUrlSet: z.boolean(),
       onvifSet:   z.boolean(),
     }),
+    /** null: none yet, the robot generates it on its first start. */
+    identity: z.object({
+      publicKey:   z.string(),
+      fingerprint: z.string(),
+      /** `config`: set by hand (env IDENTITY_KEY or `identityKey`), `generated`: the robot's own key file. */
+      source:      z.enum(['config', 'generated']),
+    }).nullable(),
     lastConnection: z.object({ version: z.string(), at: z.string() }).nullable(),
   }),
   runsOn:   'robot',
@@ -26,11 +33,12 @@ export const RobotStatusOp = defineOp({
 
 export const RobotConfigSetOp = defineOp({
   name:        'robot.config.set',
-  summary:     'Write the robot\'s local config (token, server, camera); applied on the next start',
+  summary:     'Write the robot\'s local config (server, camera, identity); applied on the next start',
   description: 'Merged into the existing file: fields left out are kept, an empty camera URL removes it.',
   input: z.object({
     serverUrl: z.url().optional().describe('The veezbot server, e.g. https://api.veezbot.com'),
-    token:     z.string().min(1).optional().describe('The robot\'s token, from its page on veezbot.com'),
+    identityKey: z.string().regex(ED25519_HEX_RE, '64 hex characters').optional()
+      .describe('A private key (hex seed) to give the robot a known identity; left out, it generates its own'),
     rtspUrl:   z.url().nullable().optional().describe('rtsp://user:password@host:554/stream (empty: removed)'),
     onvif:     z.url().nullable().optional().describe('http://user:password@host:port (empty: removed)'),
   }).refine((input) => Object.values(input).some((v) => v !== undefined), 'Nothing to set'),
@@ -40,5 +48,5 @@ export const RobotConfigSetOp = defineOp({
   }),
   runsOn:   'robot',
   audience: 'user',
-  secrets:  ['token', 'rtspUrl', 'onvif'],
+  secrets:  ['identityKey', 'rtspUrl', 'onvif'],
 });

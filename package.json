@@ -17,6 +17,7 @@
 	},
 	"dependencies": {
 		"@veezbot/robot-lib": "workspace:*",
+		"qrcode": "^1.5.4",
 		"socket.io-client": "^4.8.3"
 	},
 	"optionalDependencies": {
@@ -25,6 +26,7 @@
 	},
 	"devDependencies": {
 		"@types/node": "^25.6.0",
+		"@types/qrcode": "^1.5.5",
 		"concurrently": "^9.1.2",
 		"dotenv": "^16.4.7",
 		"esbuild": "^0.28.2",

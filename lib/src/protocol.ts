@@ -6,8 +6,9 @@ import { z } from 'zod';
  * event renamed, a payload field required), in the same commit as the `BREAKING:` line that bumps the robot's major.
  * A robot below the server's level still connects, in maintenance: the server ignores its events and sends it only an
  * update (`action:execute`, `Action.Update`). So the handshake `auth` and that action's payload and ack never change.
+ * 2: the token gave way to a signed identity (`identity.ts`); protocol 1 robots can't authenticate any more.
  */
-export const ROBOT_PROTOCOL = 1;
+export const ROBOT_PROTOCOL = 2;
 
 /** The robot's major is its protocol (`build-release.mjs` enforces it): the oldest release this server accepts. */
 export const MIN_ROBOT_VERSION = `${ROBOT_PROTOCOL}.0.0`;
@@ -17,8 +18,10 @@ export const LEGACY_ROBOT_PROTOCOL = 1;
 
 /** `auth` of the robot's socket handshake. */
 export interface RobotHandshakeAuth {
-  token:    string;
-  protocol: number;
+  publicKey: string;
+  /** Of `robotAuthMessage(namespace, <this connection's Engine.IO id>)`, hex. */
+  signature: string;
+  protocol:  number;
   /** Release the robot runs (`1.4.2`), `dev` outside a release build; absent on robots older than the field. */
   version?: string;
   /** Outcome of the last update, sent until a connection reports it. */

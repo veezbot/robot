@@ -45,11 +45,11 @@ await syncDir(join(ROBOT_DIR, 'dist'), `${PI_DIR}/dist`);
 console.log('==> Waiting for port 8888 to clear...');
 await ssh("sudo fuser -k 8888/tcp 2>/dev/null || true; while sudo ss -tlnp | grep -q ':8888'; do sleep 0.2; done").catch(() => {});
 
-const { TOKEN, SERVER_URL } = process.env;
-if (TOKEN && SERVER_URL) {
+const { IDENTITY_KEY, SERVER_URL } = process.env;
+if (IDENTITY_KEY && SERVER_URL) {
   // The dev service's own config (VEEZBOT_CONFIG_PATH): /boot stays the release's.
   console.log(`==> Writing ${PI_DIR}/veezbot.config.json (${SERVER_URL})...`);
-  await writeRobotConfig(`${PI_DIR}/veezbot.config.json`, { token: TOKEN, serverUrl: SERVER_URL });
+  await writeRobotConfig(`${PI_DIR}/veezbot.config.json`, { identityKey: IDENTITY_KEY, serverUrl: SERVER_URL });
 }
 
 console.log('==> Starting app on Pi...');

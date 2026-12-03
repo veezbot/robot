@@ -36,7 +36,7 @@ export class VideoService implements Component {
   private readonly stream: FfmpegStream;
 
   constructor(
-    private readonly localConfig: LocalConfigService,
+    localConfig: LocalConfigService,
     private readonly rtsp: RtspUrl,
     command: CommandService,
     private readonly health: HealthRegistry,
@@ -49,7 +49,7 @@ export class VideoService implements Component {
   async start(config: RuntimeConfig): Promise<void> {
     const source: VideoSource = config.config.video?.source ?? 'rpicam';
     this.health.set(this.name, null);
-    const spec = await this.spec(source, config.videoWhipUrl);
+    const spec = await this.spec(source, config.videoWhipUrl, config.publishToken);
     if (!spec) return;
     this.log.info(`Source: ${source}`);
     await this.stream.start(spec);
@@ -60,8 +60,7 @@ export class VideoService implements Component {
   }
 
   /** `null`: nothing to publish, the reason (if any) reported as the component's problem. */
-  private async spec(source: VideoSource, whipUrl: string): Promise<StreamSpec | null> {
-    const token = this.localConfig.token;
+  private async spec(source: VideoSource, whipUrl: string, token: string): Promise<StreamSpec | null> {
     switch (source) {
       case 'rpicam':
         return rpicamSpec(whipUrl, token);

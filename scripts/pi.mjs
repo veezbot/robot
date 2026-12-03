@@ -39,22 +39,23 @@ export function ssh(remoteCmd, { connectTimeout, input, silent, capture } = {}) 
   return run('ssh', [...sshFlags, ...timeoutFlags, `${PI_USER}@${PI_HOST}`, remoteCmd], { input, silent, capture });
 }
 
-/**
- * Sets token and server in a robot config file on the Pi, keeping its other (local-only) keys. The JSON goes through
- * stdin, never through the shell: a printf template breaks on a `%` or `"` in the token.
- */
 /** The release's config file on the Pi: the SD card's (/boot/firmware) when there is one, since it wins; /boot otherwise. */
 export async function releaseConfigPath() {
   const sd = '/boot/firmware/veezbot.config.json';
   return (await ssh(`[ -f ${sd} ]`, { silent: true }).then(() => true, () => false)) ? sd : '/boot/veezbot.config.json';
 }
 
-export async function writeRobotConfig(path, { token, serverUrl }, { sudo = false } = {}) {
+/**
+ * Sets the identity key and server in a robot config file on the Pi, keeping its other (local-only) keys and dropping
+ * the pre-identity `token`. The JSON goes through stdin, never through the shell, so no value is ever quoted.
+ */
+export async function writeRobotConfig(path, { identityKey, serverUrl }, { sudo = false } = {}) {
   const pre = sudo ? 'sudo ' : '';
   let current = {};
   try { current = JSON.parse((await ssh(`${pre}cat ${path} 2>/dev/null || true`, { capture: true })) || '{}'); }
   catch { console.warn(`==> ${path} is not valid JSON: rewritten from scratch`); }
-  await ssh(`${pre}tee ${path} > /dev/null`, { input: JSON.stringify({ ...current, serverUrl, token }, null, 2) + '\n' });
+  const { token: _legacy, ...kept } = current;
+  await ssh(`${pre}tee ${path} > /dev/null`, { input: JSON.stringify({ ...kept, serverUrl, identityKey }, null, 2) + '\n' });
 }
 
 export function scp(args) {

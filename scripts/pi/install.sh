@@ -1,6 +1,7 @@
 #!/bin/bash
-# Installs the VeezBot robot on a Raspberry Pi (run ON the Pi, as root), or reinstalls it with a new token:
-#   curl -fsSL https://github.com/veezbot/robot/releases/latest/download/install.sh | sudo bash -s -- --token <token>
+# Installs the VeezBot robot on a Raspberry Pi (run ON the Pi, as root); once started, it shows a code to add it to
+# an account (veezbot logs). Run again to repair an install, the robot's identity and config kept:
+#   curl -fsSL https://github.com/veezbot/robot/releases/latest/download/install.sh | sudo bash
 # Options: --server <url> (default https://api.veezbot.com), --version <x.y.z> (default: the latest release).
 set -euo pipefail
 
@@ -8,7 +9,6 @@ REPO="${VEEZBOT_REPO:-veezbot/robot}"
 HOME_DIR=/opt/veezbot
 NODE_VERSION=22.22.2
 SERVER=https://api.veezbot.com
-TOKEN=""
 VERSION=""
 
 die()  { echo "install: $*" >&2; exit 1; }
@@ -16,14 +16,13 @@ step() { echo "==> $*"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --token)   TOKEN="${2:-}";   shift 2 ;;
     --server)  SERVER="${2:-}";  shift 2 ;;
     --version) VERSION="${2:-}"; shift 2 ;;
     *) die "unknown option: $1" ;;
   esac
 done
 
-[ "$(id -u)" = 0 ] || die "run as root (… | sudo bash -s -- --token <token>)"
+[ "$(id -u)" = 0 ] || die "run as root (… | sudo bash)"
 
 asset_url() { # <file>: an asset of --version's release, or of the latest one
   if [ -n "$VERSION" ]; then echo "https://github.com/$REPO/releases/download/robot%40$VERSION/$1"
@@ -61,13 +60,7 @@ NODE_CLI="$(mktemp)"
 trap 'rm -f "$NODE_CLI"' EXIT
 curl -fsSL "$(asset_url cli.js)" -o "$NODE_CLI" || die "no cli.js in that release: a version older than the Node CLI"
 node_cli() { "$HOME_DIR/node/bin/node" "$NODE_CLI" "$@"; }
-if [ -n "$TOKEN" ]; then
-  node_cli config set --token "$TOKEN" --server-url "$SERVER" | sed 's/^/    /'
-elif node_cli status --json | grep -q '"tokenSet": true'; then
-  echo "    keeping the current config"
-else
-  die "--token <token> required (your robot's token on veezbot.com)"
-fi
+node_cli config set --server-url "$SERVER" | sed 's/^/    /'
 
 step "[4/5] veezbot command and service"
 curl -fsSL "$(asset_url veezbot)" -o /usr/local/bin/veezbot
@@ -99,5 +92,6 @@ step "[5/5] Robot release"
 
 echo ""
 echo "==> Installed: VeezBot robot $(/usr/local/bin/veezbot version)"
+echo "    Add it to your account: the code in its logs (veezbot logs)"
 echo "    Logs:   veezbot logs"
 echo "    Update: sudo veezbot update (automatic when allowed on veezbot.com)"

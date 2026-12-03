@@ -2,11 +2,14 @@
 
 Drive your robot from any browser: live video, sound and real-time control. **[veezbot.com](https://veezbot.com)**
 
-You create a robot on veezbot.com, install this app on the machine next to it, and anyone you invite can drive it.
+Install this app on the machine next to your robot, add it to your account on veezbot.com with the code it shows, and
+anyone you invite can drive it.
 
 ## Install
 
-First create a robot on [veezbot.com](https://veezbot.com) (Account → Robots) and copy its token.
+Nothing to copy: on its first start the robot creates its own identity (a key that never leaves it) and shows a code
+and a link in its logs. Open the link, or enter the code on [veezbot.com](https://veezbot.com) (Robots → Add a robot):
+it comes online at once.
 
 ### Raspberry Pi
 
@@ -20,25 +23,25 @@ the card's boot partition, add to the end of `user-data`:
 
 ```yaml
 runcmd:
-  - curl -fsSL https://github.com/veezbot/robot/releases/latest/download/install.sh | bash -s -- --token <your-robot-token>
+  - curl -fsSL https://github.com/veezbot/robot/releases/latest/download/install.sh | bash
 ```
 
-The Pi installs the robot on its first boot (a few minutes). The token stays readable on the card, like the Wi-Fi
-password.
+The Pi installs the robot on its first boot (a few minutes), then shows its code (`veezbot logs`).
 
 #### On a running Pi
 
 ```bash
-curl -fsSL https://github.com/veezbot/robot/releases/latest/download/install.sh | sudo bash -s -- --token <your-robot-token>
+curl -fsSL https://github.com/veezbot/robot/releases/latest/download/install.sh | sudo bash
 ```
 
-Run it again to change the token.
+Run it again to repair an install: the robot keeps its identity and config. Lost or given away? **Revoke** its identity
+on veezbot.com (the robot's General tab): it disconnects and shows a new code to pair it again.
 
 | On the Pi | |
 |---|---|
-| `veezbot status` / `logs` / `version` | Service and robot status (config, last connection), live logs, installed version |
+| `veezbot status` / `logs` / `version` | Service and robot status (config, identity, last connection), live logs (the pairing code), installed version |
 | `sudo veezbot update [x.y.z]` | Install a release now, without waiting for the automatic update |
-| `sudo veezbot config set --token … --rtsp-url …` | Change the local config (applied on the next start) |
+| `sudo veezbot config set --rtsp-url … --onvif …` | Change the local config (applied on the next start) |
 | `veezbot help` / `veezbot <command> --help` | Every command and its options; `--json` on any of them for scripts |
 
 ### Docker
@@ -50,8 +53,9 @@ Get the [`docker-compose.yml`](docker/docker-compose.yml) of the latest release:
 
 ```bash
 curl -fsSLO https://github.com/veezbot/robot/releases/latest/download/docker-compose.yml
-# fill in TOKEN and your camera (ONVIF_URL or RTSP_URL, see IP camera), then:
+# fill in your camera (ONVIF_URL or RTSP_URL, see IP camera), then:
 docker compose up -d --build    # the first build takes a few minutes
+docker compose logs robot       # its pairing code
 ```
 
 The robot [updates by itself](#updates) like a Pi, the container keeps running. Logs:

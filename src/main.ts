@@ -7,6 +7,7 @@ import { initGpio, terminateGpio } from './control/gpio-factory';
 import { openBattery } from './telemetry/battery';
 import { CommandService } from './command/command.service';
 import { SocketService } from './socket/socket.service';
+import { PairingService } from './pairing/pairing.service';
 import { RemoteConfigService } from './config/remote-config.service';
 import { HealthRegistry } from './health/health.registry';
 import { ControlService } from './control/control.service';
@@ -37,6 +38,7 @@ for (const pattern of ['rpicam-vid', 'ffmpeg-whip', 'libcamera']) spawnSync('pki
 const health       = new HealthRegistry();
 const command      = new CommandService(log.child('command'));
 const socket       = new SocketService(localConfig, log.child('socket'));
+new PairingService(socket, localConfig, log.child('pairing'));
 const remoteConfig = new RemoteConfigService(socket, log.child('remote-config'));
 const camera       = localConfig.onvifUrl && !localConfig.mock ? new OnvifCamera(localConfig.onvifUrl) : null;
 const rtsp         = new RtspUrl(localConfig, camera, log.child('camera'));
