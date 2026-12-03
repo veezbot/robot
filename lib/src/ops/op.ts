@@ -27,11 +27,15 @@ export interface Op<I extends z.ZodObject = z.ZodObject, O extends z.ZodType = z
    * The CLI, run as root on the robot itself, offers it anyway.
    */
   maintenance: boolean;
+  /** Written for the next start (local config, identity): the local page restarts the app after it. */
+  appliedOnRestart: boolean;
 }
 
 type OpSpec<I extends z.ZodObject, O extends z.ZodType> =
-  Omit<Op<I, O>, 'secrets' | 'destructive' | 'readOnly' | 'maintenance'> &
-  { secrets?: readonly (keyof z.input<I> & string)[]; destructive?: boolean; readOnly?: boolean; maintenance?: boolean };
+  Omit<Op<I, O>, 'secrets' | 'destructive' | 'readOnly' | 'maintenance' | 'appliedOnRestart'> & {
+    secrets?: readonly (keyof z.input<I> & string)[];
+    destructive?: boolean; readOnly?: boolean; maintenance?: boolean; appliedOnRestart?: boolean;
+  };
 
 const OP_NAME = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$/;
 
@@ -41,13 +45,14 @@ export function defineOp<I extends z.ZodObject, O extends z.ZodType>(spec: OpSpe
   for (const key of spec.secrets ?? []) {
     if (!(key in spec.input.shape)) throw new Error(`Op ${spec.name}: secret "${key}" is not an input field`);
   }
-  if (spec.readOnly && spec.destructive) throw new Error(`Op ${spec.name}: read-only and destructive`);
+  if (spec.readOnly && (spec.destructive || spec.appliedOnRestart)) throw new Error(`Op ${spec.name}: read-only yet changes something`);
   return {
     ...spec,
     secrets:     spec.secrets ?? [],
     destructive: spec.destructive ?? false,
     readOnly:    spec.readOnly ?? false,
     maintenance: spec.maintenance ?? false,
+    appliedOnRestart: spec.appliedOnRestart ?? false,
   };
 }
 

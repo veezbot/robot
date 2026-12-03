@@ -52,4 +52,5 @@ export const RobotConfigSetOp = defineOp({
   runsOn:   'robot',
   audience: 'user',
   secrets:  ['identityKey', 'rtspUrl', 'onvif'],
+  appliedOnRestart: true,
 });

@@ -11,6 +11,7 @@ export const RobotMaintenanceLeaveOp = defineOp({
   runsOn:      'robot',
   audience:    'user',
   maintenance: true,
+  appliedOnRestart: true,
 });
 
 export const RobotIdentityResetOp = defineOp({
@@ -23,6 +24,7 @@ export const RobotIdentityResetOp = defineOp({
   audience:    'user',
   destructive: true,
   maintenance: true,
+  appliedOnRestart: true,
 });
 
 export const RobotResetOp = defineOp({
@@ -34,6 +36,7 @@ export const RobotResetOp = defineOp({
   audience:    'user',
   destructive: true,
   maintenance: true,
+  appliedOnRestart: true,
 });
 
 export const RobotLogsOp = defineOp({

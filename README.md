@@ -39,11 +39,18 @@ curl -fsSL https://github.com/veezbot/robot/releases/latest/download/install.sh 
 Run it again to repair an install: the robot keeps its identity and config. Lost or given away? **Revoke** its identity
 on veezbot.com (the robot's General tab): it disconnects and shows a new code to pair it again.
 
+Moved away from its Wi-Fi, or the Wi-Fi changed? A minute after boot without a network, the robot opens its own open
+network, `veezbot-XXXX`: join it from a phone, its page opens on its own and lists the networks to choose from; the Pi
+then joins yours. Through that hotspot only the Wi-Fi can be set, for 15 minutes after it starts (restart the Pi to
+reopen it); unused, it steps aside every 5 minutes to try the known networks again. (A first install needs the
+Wi-Fi set in Raspberry Pi Imager: the robot isn't there yet to open its hotspot.)
+
 | On the Pi | |
 |---|---|
 | `veezbot status` / `logs` / `version` | Service and robot status (config, identity, last connection), live logs (the pairing code), installed version |
 | `sudo veezbot update [x.y.z]` | Install a release now, without waiting for the automatic update |
 | `sudo veezbot config set --rtsp-url … --onvif …` | Change the local config (applied on the next start) |
+| `sudo veezbot wifi scan` / `wifi add --ssid … --password …` | Networks in range, add one (joined when in range) |
 | `veezbot help` / `veezbot <command> --help` | Every command and its options; `--json` on any of them for scripts |
 
 #### Maintenance

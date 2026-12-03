@@ -70,6 +70,19 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
     <p class="muted" id="code-expiry"></p>
   </section>
 
+  <section id="wifi" hidden>
+    <h2>Wi-Fi</h2>
+    <p class="muted" id="wifi-intro"></p>
+    <div class="row"><button type="button" id="wifi-scan">Show networks</button></div>
+    <ul id="wifi-found"></ul>
+    <label for="wifi-ssid">Network</label>
+    <input id="wifi-ssid" autocomplete="off">
+    <label for="wifi-password">Password (empty for an open network)</label>
+    <input id="wifi-password" type="password" autocomplete="new-password">
+    <div class="row"><button type="button" class="primary" id="wifi-add">Connect</button></div>
+    <div class="msg" id="wifi-msg"></div>
+  </section>
+
   <section>
     <h2>Status</h2>
     <dl id="status"></dl>
@@ -153,6 +166,12 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
     if (s.lastConnection) row(dl, 'Last connection', new Date(s.lastConnection.at).toLocaleString() + ' (' + s.lastConnection.version + ')', '');
 
     $('camera').hidden = !state.ops.includes('robot.config.set');
+    const w = state.wifi;
+    $('wifi').hidden = !state.ops.includes('robot.wifi.add');
+    $('wifi-intro').textContent = w.viaHotspot
+      ? 'Choose the network this robot should use. It then leaves this hotspot: put your phone back on that network and open http://' + state.host + ' to pair it.'
+      : 'A network the robot joins when it is in range; the current connection is kept.';
+    if (w.lastError && !wifiMessageSet) wifiMessage(w.lastError, 'bad');
   }
 
   function source() {
@@ -193,6 +212,38 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
       const { data } = await call('robot.logs', { lines: 300 });
       const pre = $('logs'); pre.hidden = false; pre.textContent = data.lines.join('\\n'); pre.scrollTop = pre.scrollHeight;
     } catch (e) { maintenanceMessage(e.message, 'bad'); }
+  });
+
+  let wifiMessageSet = false;
+  function wifiMessage(text, cls) { const m = $('wifi-msg'); m.textContent = text; m.className = 'msg ' + (cls || ''); }
+
+  $('wifi-scan').addEventListener('click', async () => {
+    const list = $('wifi-found'); list.textContent = ''; $('wifi-scan').disabled = true;
+    try {
+      const { data } = await call('robot.wifi.scan');
+      if (!data.networks.length) wifiMessage('No network seen: type its name below.', 'muted');
+      for (const net of data.networks) {
+        const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button';
+        b.textContent = net.ssid + ' · ' + net.signal + '%' + (net.secured ? '' : ' · open');
+        b.addEventListener('click', () => { $('wifi-ssid').value = net.ssid; $('wifi-password').focus(); });
+        li.append(b); list.append(li);
+      }
+    } catch (e) { wifiMessage(e.message, 'bad'); }
+    $('wifi-scan').disabled = false;
+  });
+
+  $('wifi-add').addEventListener('click', async () => {
+    const ssid = $('wifi-ssid').value.trim(); const password = $('wifi-password').value;
+    if (!ssid) { wifiMessage('Choose or type a network first.', 'bad'); return; }
+    $('wifi-add').disabled = true; wifiMessageSet = true;
+    try {
+      const { data } = await call('robot.wifi.add', password ? { ssid, password } : { ssid });
+      wifiMessage(data.status === 'joining'
+        ? 'The robot leaves this hotspot to join ' + ssid + '. If it fails, the hotspot comes back within a minute with the error.'
+        : 'Saved: the robot joins ' + ssid + ' when it is in range.', 'ok');
+      $('wifi-password').value = '';
+    } catch (e) { wifiMessage(e.message, 'bad'); }
+    $('wifi-add').disabled = false;
   });
 
   function message(text, cls) { const m = $('camera-msg'); m.textContent = text; m.className = 'msg ' + (cls || ''); }

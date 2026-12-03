@@ -5,7 +5,6 @@
 	"scripts": {
 		"init:pi": "node scripts/remote-init.mjs",
 		"install:service": "node scripts/remote-install-service.mjs",
-		"wifi:add": "node scripts/remote-wifi.mjs",
 		"deploy:ffmpeg": "node scripts/remote-deploy-ffmpeg.mjs",
 		"build": "tsc",
 		"deploy:dist": "node scripts/remote-deploy-dist.mjs",

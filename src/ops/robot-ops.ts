@@ -2,7 +2,7 @@
 import { existsSync, rmSync } from 'fs';
 import {
   implement, OpError, OpErrorCode, OpHandler, RobotCameraDiscoverOp, RobotCameraProbeOp, RobotConfigSetOp, RobotIdentityResetOp,
-  RobotLogsOp, RobotMaintenanceLeaveOp, RobotResetOp, RobotStatusOp,
+  RobotLogsOp, RobotMaintenanceLeaveOp, RobotResetOp, RobotStatusOp, RobotWifiAddOp, RobotWifiScanOp,
 } from '@veezbot/robot-lib';
 import { CONFIG_ENV, effectiveServerUrl, effectiveValue, LocalConfigKey, mergeConfigFiles, readConfigFiles, writeConfigFile } from '../config/config-file';
 import { readConnectedMarker } from '../update/update-files';
@@ -11,6 +11,8 @@ import { VERSION } from '../version';
 import { IDENTITY_FILE, readIdentity } from '../identity/identity';
 import { recentLogs } from '../log/log.service';
 import { clearMarker } from '../maintenance/maintenance-files';
+import { runningWifi } from '../wifi/wifi.service';
+import { hotspotActive, saveNetwork, scan, wifiManaged } from '../wifi/nmcli';
 import { probeCamera } from '../camera/camera-probe';
 import { discoverCameras } from '../camera/ws-discovery';
 
@@ -75,4 +77,25 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
   }),
 
   implement(RobotLogsOp, async ({ lines }) => ({ lines: recentLogs(lines) })),
+
+  implement(RobotWifiScanOp, async () => {
+    requireWifi();
+    // Asked to NetworkManager, not the service's state: the hotspot may have been stopped from outside.
+    const hotspot = await hotspotActive();
+    return { networks: hotspot ? runningWifi()?.seen ?? [] : await scan() };
+  }),
+
+  implement(RobotWifiAddOp, async ({ ssid, password }) => {
+    requireWifi();
+    await saveNetwork(ssid, password);
+    const wifi = runningWifi();
+    if (!wifi || !(await hotspotActive())) return { status: 'saved' as const };
+    // After the answer: the hotspot this request came through goes down.
+    setTimeout(() => void wifi.join(ssid), 1_000);
+    return { status: 'joining' as const };
+  }),
 ];
+
+function requireWifi(): void {
+  if (!wifiManaged()) throw new OpError(OpErrorCode.InvalidInput, 'The Wi-Fi of this system is not managed by the robot', 'Set it up on the host (no NetworkManager, or a container)');
+}

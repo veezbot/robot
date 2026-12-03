@@ -25,6 +25,7 @@ src/
 ├── identity/  # Ed25519 key pair: IDENTITY_KEY / identityKey, else generated once in $VEEZBOT_HOME/identity.key
 ├── pairing/   # Unknown identity: waits on /pairing, shows its code (log box + QR), back to /robot once claimed; PairingState
 ├── local-page/ # HTTP page on the LAN (port 80, Docker 4320, LOCAL_PAGE_PORT) + mDNS veezbot-xxxx.local: runs ops, read-only unless unpaired
+├── wifi/      # NetworkManager (nmcli): no network 45 s after boot → open setup hotspot veezbot-XXXX + captive portal (DNS → page)
 ├── maintenance/ # Physical presence: GPIO 26 jumper (boot or held 3 s), SD card file, MAINTENANCE=1; marker in VEEZBOT_HOME
 ├── ops/       # Handlers of the registry's `runsOn: 'robot'` ops (lib/src/ops)
 ├── cli/       # Node CLI (cli.js): a command per robot op, built from the registry; scripts/pi/veezbot forwards to it

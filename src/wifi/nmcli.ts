@@ -1,0 +1,95 @@
+// VeezBot - veezbot.com
+import { execFile } from 'child_process';
+import { pbkdf2Sync } from 'crypto';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'fs';
+import { dirname } from 'path';
+import { RUNTIME } from '../runtime';
+
+const NMCLI = '/usr/bin/nmcli';
+export const HOTSPOT_CONNECTION = 'veezbot-hotspot';
+export const HOTSPOT_IP = '10.42.0.1';
+/** NetworkManager's dnsmasq for shared connections reads this: every name resolves to the robot (captive portal). */
+const PORTAL_CONF = '/etc/NetworkManager/dnsmasq-shared.d/veezbot-portal.conf';
+
+export interface WifiNetwork { ssid: string; signal: number; secured: boolean }
+
+/** NetworkManager (Raspberry Pi OS Bookworm and later); never in a container, whose network is the host's business. */
+export function wifiManaged(): boolean {
+  return RUNTIME !== 'docker' && existsSync(NMCLI);
+}
+
+/** No shell: SSIDs and passphrases go through as plain arguments. */
+function nmcli(args: string[], timeoutMs = 20_000): Promise<{ ok: boolean; out: string; err: string }> {
+  return new Promise((resolve) => {
+    execFile(NMCLI, args, { timeout: timeoutMs }, (error, out, err) => {
+      resolve({ ok: !error, out: String(out), err: String(err || error?.message || '') });
+    });
+  });
+}
+
+/** `nmcli -t` fields: `:` separated, a literal `:` escaped as `\:`. */
+function fields(line: string): string[] {
+  return line.split(/(?<!\\):/).map((field) => field.replace(/\\:/g, ':'));
+}
+
+async function activeConnections(): Promise<string[][]> {
+  const { out } = await nmcli(['-t', '-f', 'NAME,TYPE', 'connection', 'show', '--active']);
+  return out.split('\n').filter(Boolean).map(fields);
+}
+
+/** A network connection up, other than the hotspot (Wi-Fi or Ethernet). */
+export async function online(): Promise<boolean> {
+  return (await activeConnections()).some(([name, type]) => name !== HOTSPOT_CONNECTION && /wireless|ethernet/.test(type ?? ''));
+}
+
+export async function hotspotActive(): Promise<boolean> {
+  return (await activeConnections()).some(([name]) => name === HOTSPOT_CONNECTION);
+}
+
+export async function scan(): Promise<WifiNetwork[]> {
+  const { out } = await nmcli(['-t', '-f', 'SSID,SIGNAL,SECURITY', 'device', 'wifi', 'list', '--rescan', 'yes'], 30_000);
+  const best = new Map<string, WifiNetwork>();
+  for (const [ssid, signal, security] of out.split('\n').map(fields)) {
+    if (!ssid) continue;
+    const network = { ssid, signal: Number(signal) || 0, secured: Boolean(security && security !== '--') };
+    if ((best.get(ssid)?.signal ?? -1) < network.signal) best.set(ssid, network);
+  }
+  return [...best.values()].sort((a, b) => b.signal - a.signal);
+}
+
+/** Open on purpose: a documented password protects nothing; the setup window and the ops it allows do (local page). */
+export async function startHotspot(ssid: string): Promise<void> {
+  mkdirSync(dirname(PORTAL_CONF), { recursive: true });
+  writeFileSync(PORTAL_CONF, `address=/#/${HOTSPOT_IP}\n`);
+  await nmcli(['connection', 'delete', HOTSPOT_CONNECTION]);
+  const add = await nmcli(['connection', 'add', 'type', 'wifi', 'ifname', 'wlan0', 'con-name', HOTSPOT_CONNECTION,
+    'autoconnect', 'no', 'ssid', ssid, '802-11-wireless.mode', 'ap', '802-11-wireless.band', 'bg',
+    'ipv4.method', 'shared', 'ipv4.addresses', `${HOTSPOT_IP}/24`, 'ipv6.method', 'disabled']);
+  if (!add.ok) throw new Error(`hotspot not created: ${add.err.trim()}`);
+  const up = await nmcli(['connection', 'up', HOTSPOT_CONNECTION], 45_000);
+  if (!up.ok) throw new Error(`hotspot not started: ${up.err.trim()}`);
+}
+
+export async function stopHotspot(): Promise<void> {
+  await nmcli(['connection', 'down', HOTSPOT_CONNECTION]);
+  rmSync(PORTAL_CONF, { force: true });
+}
+
+/**
+ * Saved under the SSID's name (replacing a previous one), preferred over the networks set before. The passphrase goes
+ * in as its WPA PSK: process arguments are readable by every user of the system, the PSK at least isn't the password.
+ */
+export async function saveNetwork(ssid: string, password: string | undefined): Promise<void> {
+  await nmcli(['connection', 'delete', ssid]);
+  const security = password
+    ? ['wifi-sec.key-mgmt', 'wpa-psk', 'wifi-sec.psk', pbkdf2Sync(password, ssid, 4096, 32, 'sha1').toString('hex')]
+    : [];
+  const add = await nmcli(['connection', 'add', 'type', 'wifi', 'ifname', 'wlan0', 'con-name', ssid, 'ssid', ssid,
+    ...security, 'connection.autoconnect', 'yes', 'connection.autoconnect-priority', '10']);
+  if (!add.ok) throw new Error(add.err.trim());
+}
+
+export async function join(ssid: string): Promise<{ ok: boolean; error: string }> {
+  const { ok, err } = await nmcli(['--wait', '45', 'connection', 'up', ssid], 60_000);
+  return { ok, error: err.trim() };
+}

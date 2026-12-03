@@ -6,6 +6,8 @@ import { Op, OpDispatcher, OpError, OpErrorCode } from '@veezbot/robot-lib';
 import { LogService } from '../log/log.service';
 import { PairingService } from '../pairing/pairing.service';
 import { MaintenanceService } from '../maintenance/maintenance.service';
+import { WifiService } from '../wifi/wifi.service';
+import { HOTSPOT_IP } from '../wifi/nmcli';
 import { RUNTIME } from '../runtime';
 import { LOCAL_PAGE_HTML } from './page';
 import { publishMdns } from './mdns';
@@ -15,6 +17,8 @@ const DEFAULT_PORT = RUNTIME === 'docker' ? 4320 : 80;
 const MAX_BODY = 16 * 1024;
 /** Lets the response reach the browser before the process exits. */
 const RESTART_DELAY_MS = 500;
+/** What a phone on the setup hotspot may do while its window is open (besides reading): give the robot a network. */
+const HOTSPOT_OPS = ['robot.wifi.scan', 'robot.wifi.add'];
 
 /**
  * The robot's own page, on its network: status, pairing code, camera setup. Every action is a registry op run through
@@ -29,6 +33,7 @@ export class LocalPageService {
     private readonly dispatcher: OpDispatcher,
     private readonly pairing: PairingService,
     private readonly maintenance: MaintenanceService,
+    private readonly wifi: WifiService,
     fingerprint: string,
     /** Applies a changed local config: the supervisor (systemd, docker-entrypoint.sh) starts the app again. */
     private readonly restart: (reason: string) => void,
@@ -59,18 +64,31 @@ export class LocalPageService {
     return this.pairing.state.paired !== false && !this.maintenance.state.active;
   }
 
-  private allowed(op: Op): boolean {
+  /** A phone on the setup hotspot: Wi-Fi ops only (during the window), whoever the robot belongs to. */
+  private viaHotspot(req: IncomingMessage): boolean {
+    return this.wifi.state.hotspot && localIPv4(req) === HOTSPOT_IP;
+  }
+
+  private allowed(op: Op, req: IncomingMessage): boolean {
     if (op.audience !== 'user') return false;
     if (op.maintenance && !this.maintenance.state.active) return false;
+    if (this.viaHotspot(req) && !this.maintenance.state.active) {
+      return (op.readOnly && op.name !== 'robot.camera.probe') || (HOTSPOT_OPS.includes(op.name) && this.wifi.state.windowOpen);
+    }
     return !this.locked || op.readOnly;
   }
 
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (!this.trustedHost(req)) return send(res, 421, { error: { code: 'misdirected', message: 'Unknown host' } });
+    if (this.viaHotspot(req)) this.wifi.noteClient();
+    if (!this.trustedHost(req)) {
+      // A phone's connectivity check (captive portal): sent to the page. A redirect gives a rebinding page nothing to read.
+      if (req.method === 'GET') { res.writeHead(302, { Location: `http://${localIPv4(req) ?? `${this.mdnsName}.local`}/` }); res.end(); return; }
+      return send(res, 421, { error: { code: 'misdirected', message: 'Unknown host' } });
+    }
     const path = (req.url ?? '/').split('?')[0];
     try {
       if (req.method === 'GET' && path === '/') return sendHtml(res, LOCAL_PAGE_HTML);
-      if (req.method === 'GET' && path === '/api/state') return send(res, 200, await this.state());
+      if (req.method === 'GET' && path === '/api/state') return send(res, 200, await this.state(req));
       const op = /^\/api\/ops\/([a-z0-9.-]+)$/.exec(path)?.[1];
       if (req.method === 'POST' && op) return await this.runOp(req, res, op);
       send(res, 404, { error: { code: 'not_found', message: 'Not found' } });
@@ -80,7 +98,7 @@ export class LocalPageService {
     }
   }
 
-  private async state() {
+  private async state(req: IncomingMessage) {
     const { paired, online, code, replaced } = this.pairing.state;
     return {
       host:   `${this.mdnsName}.local`,
@@ -89,9 +107,10 @@ export class LocalPageService {
       online,
       replaced,
       maintenance: this.maintenance.state,
+      wifi:   { ...this.wifi.state, viaHotspot: this.viaHotspot(req) },
       code:   code && { ...code, qr: await QRCode.toString(code.url, { type: 'svg', margin: 1 }) },
       status: await this.dispatcher.run('robot.status', {}),
-      ops:    this.dispatcher.ops.filter((op) => this.allowed(op)).map((op) => op.name),
+      ops:    this.dispatcher.ops.filter((op) => this.allowed(op, req)).map((op) => op.name),
     };
   }
 
@@ -106,14 +125,18 @@ export class LocalPageService {
       throw new OpError(OpErrorCode.NotInMaintenance, `${name} needs the robot in maintenance`,
         'short GPIO 26 to GND (header pins 37 and 39) for 3 s, or put an empty veezbot-maintenance file on the SD card');
     }
-    if (!this.allowed(op)) {
+    if (this.viaHotspot(req) && !this.allowed(op, req)) {
+      throw new OpError(OpErrorCode.Locked, 'Through the setup hotspot: Wi-Fi setup only, for 15 minutes after it starts',
+        'restart the robot to reopen it, or join its network to use the rest of the page');
+    }
+    if (!this.allowed(op, req)) {
       const why = this.pairing.state.paired ? 'This robot is paired' : 'The server has not said this robot is unpaired yet';
       throw new OpError(OpErrorCode.Locked, `${why}: its local page is read-only`, 'change it from veezbot.com, or put it in maintenance');
     }
     const input = parseJson(await readBody(req));
     this.log.info(`Op ${name} from ${req.socket.remoteAddress}`);
     const data = await this.dispatcher.run(name, input);
-    const restart = !op.readOnly;
+    const restart = op.appliedOnRestart;
     send(res, 200, { data, restart });
     if (restart) setTimeout(() => this.restart(`local page: ${name}`), RESTART_DELAY_MS);
   }
@@ -125,6 +148,12 @@ export class LocalPageService {
     return host === `${this.mdnsName}.local` || host === 'localhost' || host === machine || host === `${machine}.local`
       || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || /^\[[0-9a-f:.]+\]$/.test(host);
   }
+}
+
+/** The address this request reached, when IPv4 (the hotspot's, or the robot's on its network). */
+function localIPv4(req: IncomingMessage): string | null {
+  const address = (req.socket.localAddress ?? '').replace(/^::ffff:/, '');
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(address) ? address : null;
 }
 
 function send(res: ServerResponse, status: number, body: unknown): void {

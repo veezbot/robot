@@ -26,6 +26,7 @@ import { OpDispatcher } from '@veezbot/robot-lib';
 import { ROBOT_OP_HANDLERS } from './ops/robot-ops';
 import { LocalPageService } from './local-page/local-page.service';
 import { MaintenanceService } from './maintenance/maintenance.service';
+import { WifiService } from './wifi/wifi.service';
 
 /** Past this, a stuck teardown no longer holds the exit (systemd would SIGKILL us later anyway). */
 const SHUTDOWN_TIMEOUT_MS = 8_000;
@@ -45,7 +46,9 @@ const health       = new HealthRegistry();
 const command      = new CommandService(log.child('command'));
 const socket       = new SocketService(localConfig, log.child('socket'));
 const pairing      = new PairingService(socket, localConfig, log.child('pairing'));
-const localPage    = new LocalPageService(new OpDispatcher(ROBOT_OP_HANDLERS), pairing, maintenance, localConfig.identity.fingerprint,
+const wifi         = new WifiService(localConfig.identity.fingerprint, log.child('wifi'));
+wifi.start();
+const localPage    = new LocalPageService(new OpDispatcher(ROBOT_OP_HANDLERS), pairing, maintenance, wifi, localConfig.identity.fingerprint,
   (reason) => void shutdown(reason), log.child('local-page'));
 localPage.start();
 const remoteConfig = new RemoteConfigService(socket, log.child('remote-config'));
@@ -72,6 +75,7 @@ async function shutdown(reason: string, then: 'exit' | 'reboot' = 'exit', code =
   socket.close();
   localPage.stop();
   maintenance.stop();
+  wifi.stop();
   terminateGpio();
   clearTimeout(timeout);
   if (then === 'reboot' && RUNTIME === 'docker') {
