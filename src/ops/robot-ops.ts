@@ -1,10 +1,12 @@
 // VeezBot - veezbot.com
-import { implement, OpHandler, RobotConfigSetOp, RobotStatusOp } from '@veezbot/robot-lib';
+import { implement, OpHandler, RobotCameraDiscoverOp, RobotCameraProbeOp, RobotConfigSetOp, RobotStatusOp } from '@veezbot/robot-lib';
 import { CONFIG_ENV, effectiveValue, LocalConfigKey, mergeConfigFiles, readConfigFiles, writeConfigFile } from '../config/config-file';
 import { readConnectedMarker } from '../update/update-files';
 import { RUNTIME } from '../runtime';
 import { VERSION } from '../version';
 import { readIdentity } from '../identity/identity';
+import { probeCamera } from '../camera/camera-probe';
+import { discoverCameras } from '../camera/ws-discovery';
 
 function identityStatus(configured: string | undefined) {
   const identity = readIdentity(configured);
@@ -33,4 +35,8 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
   }),
 
   implement(RobotConfigSetOp, async (input) => writeConfigFile(input)),
+
+  implement(RobotCameraProbeOp, async (input) => probeCamera(input)),
+
+  implement(RobotCameraDiscoverOp, async () => ({ cameras: await discoverCameras() })),
 ];

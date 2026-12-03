@@ -20,10 +20,13 @@ export interface Op<I extends z.ZodObject = z.ZodObject, O extends z.ZodType = z
   secrets: readonly string[];
   /** Asks for a confirmation first (CLI prompt, MCP destructiveHint). */
   destructive: boolean;
+  /** Changes nothing (MCP readOnlyHint): the only ops a locked entry point offers, e.g. the local page of a paired robot. */
+  readOnly: boolean;
 }
 
 type OpSpec<I extends z.ZodObject, O extends z.ZodType> =
-  Omit<Op<I, O>, 'secrets' | 'destructive'> & { secrets?: readonly (keyof z.input<I> & string)[]; destructive?: boolean };
+  Omit<Op<I, O>, 'secrets' | 'destructive' | 'readOnly'> &
+  { secrets?: readonly (keyof z.input<I> & string)[]; destructive?: boolean; readOnly?: boolean };
 
 const OP_NAME = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9-]*)+$/;
 
@@ -33,13 +36,16 @@ export function defineOp<I extends z.ZodObject, O extends z.ZodType>(spec: OpSpe
   for (const key of spec.secrets ?? []) {
     if (!(key in spec.input.shape)) throw new Error(`Op ${spec.name}: secret "${key}" is not an input field`);
   }
-  return { ...spec, secrets: spec.secrets ?? [], destructive: spec.destructive ?? false };
+  if (spec.readOnly && spec.destructive) throw new Error(`Op ${spec.name}: read-only and destructive`);
+  return { ...spec, secrets: spec.secrets ?? [], destructive: spec.destructive ?? false, readOnly: spec.readOnly ?? false };
 }
 
 export const OpErrorCode = {
   UnknownOp:        'unknown_op',
   InvalidInput:     'invalid_input',
   PermissionDenied: 'permission_denied',
+  /** The entry point is locked for changes (a paired robot's local page): read-only ops only. */
+  Locked:           'locked',
   Internal:         'internal',
 } as const;
 

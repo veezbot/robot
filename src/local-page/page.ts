@@ -1,0 +1,200 @@
+// VeezBot - veezbot.com
+// The local page, one self-contained document: a TS string so tsc (dev) and esbuild (release) both carry it, no asset copy.
+// Every action posts to /api/ops/<op>; text from the robot goes in through textContent only.
+export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeezBot robot</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #f5f5f7; --card: #fff; --line: #d2d2d7; --accent: #0a66ff; --ok: #1a7f37; --bad: #c62828; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --muted: #a1a1a6; --bg: #111; --card: #1c1c1e; --line: #3a3a3c; --accent: #4c8dff; --ok: #3fb950; --bad: #ff6b6b; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; }
+  dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .muted { color: var(--muted); }
+  .code { font: 600 32px/1 ui-monospace, monospace; letter-spacing: 3px; margin: 6px 0 12px; }
+  .qr { width: 180px; height: 180px; background: #fff; border-radius: 8px; padding: 6px; } .qr svg { width: 100%; height: 100%; }
+  label { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 13px; }
+  input { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  button, .button { padding: 9px 14px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; cursor: pointer; text-decoration: none; display: inline-block; }
+  .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 4px; } .tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  ul { list-style: none; padding: 0; margin: 8px 0 0; } li button { width: 100%; text-align: left; margin-top: 6px; }
+  .msg { margin-top: 10px; white-space: pre-wrap; } [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">VeezBot robot</h1>
+  <p class="sub" id="subtitle">Loading…</p>
+
+  <section id="replaced" hidden>
+    <h2 class="bad">Disconnected: identity used elsewhere</h2>
+    <p class="muted">Another device or process connected with this robot's identity (a copied SD card, a second install) and took its place. Stop the other one, then restart this robot.</p>
+  </section>
+
+  <section id="locked" hidden>
+    <h2>Read-only</h2>
+    <p class="muted">This robot is paired with an account: change its settings from veezbot.com.</p>
+  </section>
+
+  <section id="pairing" hidden>
+    <h2>Add this robot to your account</h2>
+    <div class="code" id="code"></div>
+    <div class="qr" id="qr"></div>
+    <div class="row"><a class="button primary" id="pair-link" target="_blank" rel="noopener">Open on veezbot</a></div>
+    <p class="muted" id="code-expiry"></p>
+  </section>
+
+  <section>
+    <h2>Status</h2>
+    <dl id="status"></dl>
+  </section>
+
+  <section id="camera" hidden>
+    <h2>Camera</h2>
+    <p class="muted">The camera's address and account stay on this robot, never sent to veezbot.com.</p>
+    <div class="tabs">
+      <button type="button" data-mode="onvif" aria-pressed="true">ONVIF (video + pan / tilt)</button>
+      <button type="button" data-mode="rtsp" aria-pressed="false">RTSP (video only)</button>
+    </div>
+    <div id="onvif-fields">
+      <div class="row"><button type="button" id="discover">Find cameras on this network</button></div>
+      <ul id="found"></ul>
+      <label for="onvif-address">Address (http://host:port)</label>
+      <input id="onvif-address" placeholder="http://192.168.1.10:2020" autocomplete="off">
+      <label for="onvif-user">Camera account</label>
+      <input id="onvif-user" autocomplete="off">
+      <label for="onvif-password">Password</label>
+      <input id="onvif-password" type="password" autocomplete="new-password">
+    </div>
+    <div id="rtsp-fields" hidden>
+      <label for="rtsp-url">Stream (rtsp://user:password@host:554/path)</label>
+      <input id="rtsp-url" type="password" autocomplete="off" placeholder="rtsp://user:password@192.168.1.10:554/stream">
+    </div>
+    <div class="row">
+      <button type="button" id="probe">Test</button>
+      <button type="button" class="primary" id="save" disabled>Save and restart</button>
+    </div>
+    <div class="msg" id="camera-msg"></div>
+  </section>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let mode = 'onvif';
+  let tested = null;
+
+  async function call(op, input) {
+    const res = await fetch('/api/ops/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input || {}) });
+    const body = await res.json();
+    if (body.error) throw new Error(body.error.message + (body.error.hint ? ' (' + body.error.hint + ')' : ''));
+    return body;
+  }
+
+  function row(dl, label, value, cls) {
+    const dt = document.createElement('dt'); dt.textContent = label;
+    const dd = document.createElement('dd'); dd.textContent = value; if (cls) dd.className = cls;
+    dl.append(dt, dd);
+  }
+
+  async function refresh() {
+    let state;
+    try { state = await (await fetch('/api/state')).json(); } catch { $('subtitle').textContent = 'Not reachable, retrying…'; return; }
+    const s = state.status;
+    $('title').textContent = s.identity ? s.identity.fingerprint : 'VeezBot robot';
+    $('subtitle').textContent = state.host + ' · version ' + s.version;
+    $('replaced').hidden = !state.replaced;
+    $('locked').hidden = !state.locked || state.paired === null;
+
+    $('pairing').hidden = !state.code;
+    if (state.code) {
+      $('code').textContent = state.code.code;
+      $('qr').innerHTML = state.code.qr; // SVG generated by the robot from the server's URL
+      $('pair-link').href = state.code.url;
+      $('code-expiry').textContent = 'Valid until ' + new Date(state.code.expiresAt).toLocaleTimeString() + ', renewed while the robot waits.';
+    }
+
+    const dl = $('status'); dl.textContent = '';
+    row(dl, 'Server', (s.config.serverUrl || 'not set') + (state.online ? ' · connected' : ' · not reachable'), state.online ? 'ok' : 'bad');
+    row(dl, 'Account', state.paired === null ? 'unknown (server not reached yet)' : state.paired ? 'paired' : 'not paired', state.paired ? 'ok' : '');
+    row(dl, 'Camera', s.config.onvifSet ? 'ONVIF set' : s.config.rtspUrlSet ? 'RTSP set' : 'none', '');
+    row(dl, 'Runtime', s.runtime, '');
+    if (s.lastConnection) row(dl, 'Last connection', new Date(s.lastConnection.at).toLocaleString() + ' (' + s.lastConnection.version + ')', '');
+
+    $('camera').hidden = !state.ops.includes('robot.config.set');
+  }
+
+  function source() {
+    if (mode === 'rtsp') { const url = $('rtsp-url').value.trim(); return url ? { rtspUrl: url } : null; }
+    const address = $('onvif-address').value.trim();
+    if (!address) return null;
+    const u = new URL(/^https?:\\/\\//.test(address) ? address : 'http://' + address);
+    u.username = encodeURIComponent($('onvif-user').value);
+    u.password = encodeURIComponent($('onvif-password').value);
+    return { onvif: u.toString().replace(/\\/$/, '') };
+  }
+
+  function message(text, cls) { const m = $('camera-msg'); m.textContent = text; m.className = 'msg ' + (cls || ''); }
+
+  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.mode;
+    document.querySelectorAll('.tabs button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    $('onvif-fields').hidden = mode !== 'onvif'; $('rtsp-fields').hidden = mode !== 'rtsp';
+    tested = null; $('save').disabled = true; message('');
+  }));
+  ['onvif-address', 'onvif-user', 'onvif-password', 'rtsp-url'].forEach((id) => $(id).addEventListener('input', () => { tested = null; $('save').disabled = true; }));
+
+  $('discover').addEventListener('click', async () => {
+    const list = $('found'); list.textContent = ''; $('discover').disabled = true; message('Searching…', 'muted');
+    try {
+      const { data } = await call('robot.camera.discover');
+      message(data.cameras.length ? '' : 'No ONVIF camera answered: type its address below.', 'muted');
+      for (const cam of data.cameras) {
+        const li = document.createElement('li'); const b = document.createElement('button'); b.type = 'button';
+        b.textContent = [cam.name, cam.model].filter(Boolean).join(' · ') + ' — ' + cam.address;
+        b.addEventListener('click', () => { const u = new URL(cam.address); $('onvif-address').value = u.protocol + '//' + u.host; $('onvif-user').focus(); });
+        li.append(b); list.append(li);
+      }
+    } catch (e) { message(e.message, 'bad'); }
+    $('discover').disabled = false;
+  });
+
+  $('probe').addEventListener('click', async () => {
+    const input = source(); if (!input) { message('Fill in the camera first.', 'bad'); return; }
+    $('probe').disabled = true; message('Opening the stream from the robot…', 'muted');
+    try {
+      const { data } = await call('robot.camera.probe', input);
+      const v = data.video ? 'video ' + data.video.codec + (data.video.width ? ' ' + data.video.width + '×' + data.video.height : '') : 'no video';
+      message('Works: ' + v + (data.audio ? ', sound ' + data.audio.codec : ', no sound') + '\\n' + data.stream, 'ok');
+      tested = input; $('save').disabled = false;
+    } catch (e) { message(e.message, 'bad'); }
+    $('probe').disabled = false;
+  });
+
+  $('save').addEventListener('click', async () => {
+    if (!tested) return;
+    $('save').disabled = true;
+    try {
+      await call('robot.config.set', tested);
+      message('Saved. The robot restarts…', 'ok');
+      setTimeout(refresh, 4000);
+    } catch (e) { message(e.message, 'bad'); $('save').disabled = false; }
+  });
+
+  refresh();
+  setInterval(refresh, 5000);
+})();
+</script>
+</body>
+</html>
+`;

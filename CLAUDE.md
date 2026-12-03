@@ -23,7 +23,8 @@ src/
 ├── notifier.ts  # Typed in-process events (Notifier<T>)
 ├── config/    # config-file (paths, merge, write) + local-config (env + files, MOCK) + remote-config (fetched on each wake)
 ├── identity/  # Ed25519 key pair: IDENTITY_KEY / identityKey, else generated once in $VEEZBOT_HOME/identity.key
-├── pairing/   # Unknown identity: waits on /pairing, shows its code (log box + QR), back to /robot once claimed
+├── pairing/   # Unknown identity: waits on /pairing, shows its code (log box + QR), back to /robot once claimed; PairingState
+├── local-page/ # HTTP page on the LAN (port 80, Docker 4320, LOCAL_PAGE_PORT) + mDNS veezbot-xxxx.local: runs ops, read-only unless unpaired
 ├── ops/       # Handlers of the registry's `runsOn: 'robot'` ops (lib/src/ops)
 ├── cli/       # Node CLI (cli.js): a command per robot op, built from the registry; scripts/pi/veezbot forwards to it
 ├── socket/    # Socket.IO client → /robot namespace, auth signed per connection (signed-auth); handle() validates server payloads
@@ -70,6 +71,8 @@ src/
 - Child processes: `CommandService.spawn(bin, args)`, never a shell: server values (URLs, devices) and secrets go
   through as plain arguments
 - Pins: only the configured ones are driven; rest = their `defaultValue`, not 0
+- Local page: every action is an op through the dispatcher, never its own logic; a write op restarts the app to apply
+  it; only `readOnly` ops while the robot is paired (or its pairing unknown)
 - Fail-fast on a broken identity (`InvalidSignature`), pairing on an unknown one (`UnknownRobot`), fail-gracefully on
   hardware (return `null`, log, continue). No shared secret: the publish token comes from the server per connection
 - Config is immutable once loaded — services read it, never write it

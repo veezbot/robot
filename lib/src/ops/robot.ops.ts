@@ -29,6 +29,7 @@ export const RobotStatusOp = defineOp({
   }),
   runsOn:   'robot',
   audience: 'user',
+  readOnly: true,
 });
 
 export const RobotConfigSetOp = defineOp({

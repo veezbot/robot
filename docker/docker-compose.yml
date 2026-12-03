@@ -1,7 +1,7 @@
 # VeezBot robot without a Pi: an IP camera (ONVIF PTZ, RTSP video), no GPIO.
 #   1. Fill in your camera below
 #   2. docker compose up -d --build     (the first build compiles ffmpeg: a few minutes, longer on ARM)
-#   3. Add the robot to your account with the code in its logs: docker compose logs robot
+#   3. Add the robot to your account: its page http://<this machine>:4320, or the code in docker compose logs robot
 # The robot app installs itself into the `veezbot` volume on the first start and updates from veezbot.com like a Pi;
 # its identity (identity.key) lives there too: keep the volume, or the robot must be paired again.
 # The image only holds Node and ffmpeg: rebuild it with `docker compose build --pull` when you like, the app is kept.
@@ -19,6 +19,8 @@ services:
       # RTSP_URL: rtsp://user:password@192.168.1.10:554/stream   # a restream (go2rtc, Frigate) or a camera without ONVIF
       # VEEZBOT_VERSION: 1.2.3                                    # installed on the first start and when changed
       # IDENTITY_KEY: <64 hex chars>                              # its own key instead of the one generated in the volume
+    ports:
+      - "4320:4320"     # the robot's local page: status, pairing code, camera setup
     volumes:
       - veezbot:/opt/veezbot
 

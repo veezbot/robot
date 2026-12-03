@@ -22,6 +22,9 @@ import { TelemetryService } from './telemetry/telemetry.service';
 import { ChatService } from './chat/chat.service';
 import { UpdateService } from './update/update.service';
 import { RUNTIME } from './runtime';
+import { OpDispatcher } from '@veezbot/robot-lib';
+import { ROBOT_OP_HANDLERS } from './ops/robot-ops';
+import { LocalPageService } from './local-page/local-page.service';
 
 /** Past this, a stuck teardown no longer holds the exit (systemd would SIGKILL us later anyway). */
 const SHUTDOWN_TIMEOUT_MS = 8_000;
@@ -38,7 +41,10 @@ for (const pattern of ['rpicam-vid', 'ffmpeg-whip', 'libcamera']) spawnSync('pki
 const health       = new HealthRegistry();
 const command      = new CommandService(log.child('command'));
 const socket       = new SocketService(localConfig, log.child('socket'));
-new PairingService(socket, localConfig, log.child('pairing'));
+const pairing      = new PairingService(socket, localConfig, log.child('pairing'));
+const localPage    = new LocalPageService(new OpDispatcher(ROBOT_OP_HANDLERS), pairing, localConfig.identity.fingerprint,
+  (reason) => void shutdown(reason), log.child('local-page'));
+localPage.start();
 const remoteConfig = new RemoteConfigService(socket, log.child('remote-config'));
 const camera       = localConfig.onvifUrl && !localConfig.mock ? new OnvifCamera(localConfig.onvifUrl) : null;
 const rtsp         = new RtspUrl(localConfig, camera, log.child('camera'));
@@ -61,6 +67,7 @@ async function shutdown(reason: string, then: 'exit' | 'reboot' = 'exit', code =
   const timeout = setTimeout(() => { log.error('Shutdown timed out, exiting'); process.exit(1); }, SHUTDOWN_TIMEOUT_MS);
   await state.request('asleep', 'shutdown');
   socket.close();
+  localPage.stop();
   terminateGpio();
   clearTimeout(timeout);
   if (then === 'reboot' && RUNTIME === 'docker') {

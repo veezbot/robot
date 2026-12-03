@@ -26,7 +26,9 @@ runcmd:
   - curl -fsSL https://github.com/veezbot/robot/releases/latest/download/install.sh | bash
 ```
 
-The Pi installs the robot on its first boot (a few minutes), then shows its code (`veezbot logs`).
+The Pi installs the robot on its first boot (a few minutes), then shows its code on its page,
+`http://veezbot-xxxx.local` from a device on the same network, and in `veezbot logs`. The page also sets up the
+camera (find it, test it, save it) until the robot is paired, then only shows its status.
 
 #### On a running Pi
 
@@ -55,7 +57,7 @@ Get the [`docker-compose.yml`](docker/docker-compose.yml) of the latest release:
 curl -fsSLO https://github.com/veezbot/robot/releases/latest/download/docker-compose.yml
 # fill in your camera (ONVIF_URL or RTSP_URL, see IP camera), then:
 docker compose up -d --build    # the first build takes a few minutes
-docker compose logs robot       # its pairing link, code and QR
+docker compose logs robot       # its pairing link, code and QR (or its page: http://<this machine>:4320)
 ```
 
 Follow the link (or enter the code on veezbot.com, **Robots → Add a robot**): the robot is paired and connects at

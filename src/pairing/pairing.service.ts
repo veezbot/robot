@@ -8,6 +8,18 @@ import { ROBOT_SOCKET_OPTIONS, SocketService } from '../socket/socket.service';
 import { signedAuth } from '../socket/signed-auth';
 import { writeConnectedMarker } from '../update/update-files';
 import { VERSION } from '../version';
+import { Notifier } from '../notifier';
+
+/** What the server said of this identity: null until it answered once. The local page locks itself unless false. */
+export interface PairingState {
+  paired: boolean | null;
+  /** Connected to the server right now (on /robot or /pairing). */
+  online: boolean;
+  /** The code to claim, while unpaired and online. */
+  code:   PairingCode | null;
+  /** Another device or process with this identity holds the session: this one stays offline until restarted. */
+  replaced: boolean;
+}
 
 /**
  * While the server knows no robot with this identity: waits on `/pairing`, shows the code it gets (log box + QR), and
@@ -15,13 +27,27 @@ import { VERSION } from '../version';
  */
 export class PairingService {
   private pairing: Socket | null = null;
+  private current: PairingState = { paired: null, online: false, code: null, replaced: false };
+  readonly changed = new Notifier<PairingState>();
 
   constructor(
     private readonly socket: SocketService,
     private readonly localConfig: LocalConfigService,
     private readonly log: LogService,
   ) {
-    socket.unpaired.register(() => this.start());
+    socket.unpaired.register(() => { this.set({ paired: false }); this.start(); });
+    socket.connected.register(() => this.set({ paired: true, online: true, code: null }));
+    socket.disconnected.register(() => this.set({ online: false }));
+    socket.replaced.register(() => this.set({ replaced: true }));
+  }
+
+  get state(): PairingState {
+    return this.current;
+  }
+
+  private set(patch: Partial<PairingState>): void {
+    this.current = { ...this.current, ...patch };
+    this.changed.emit(this.current);
   }
 
   private start(): void {
@@ -36,11 +62,13 @@ export class PairingService {
 
     // The server accepted this release's identity: healthy for the updater too, or a first install of a robot nobody
     // has claimed yet would roll back (and an install without a previous release would fail).
-    pairing.on('connect', () => writeConnectedMarker(VERSION));
+    pairing.on('connect', () => { writeConnectedMarker(VERSION); this.set({ online: true }); });
+    pairing.on('disconnect', () => this.set({ online: false, code: null }));
 
     pairing.on(PairingEvent.Code, (raw: unknown) => {
       const parsed = PairingCodeSchema.safeParse(raw);
       if (!parsed.success) { this.log.warn(`Invalid pairing code: ${parsed.error.message}`); return; }
+      this.set({ code: parsed.data });
       void this.show(parsed.data);
     });
 
@@ -48,6 +76,7 @@ export class PairingService {
       const parsed = PairingClaimedSchema.safeParse(raw);
       this.log.info(`Claimed${parsed.success ? ` as robot ${parsed.data.robotId}` : ''}`);
       this.stop();
+      this.set({ paired: true, code: null });
       this.socket.reconnect();
     });
 
