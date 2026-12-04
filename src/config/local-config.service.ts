@@ -1,26 +1,11 @@
 // VeezBot - veezbot.com
-import { readFileSync, existsSync } from 'fs';
-import { join } from 'path';
 import { LogService } from '../log/log.service';
+import { loadIdentity, IDENTITY_FILE, type RobotIdentity } from '../identity/identity';
+import { effectiveServerUrl, effectiveValue, LocalConfigFile, mergeConfigFiles, readConfigFiles } from './config-file';
 
-const CONFIG_PATH = process.env.VEEZBOT_CONFIG_PATH ?? join('/boot', 'veezbot.config.json');
-
-interface ConfigFile {
-  token?: string;
-  serverUrl?: string;
-  rtspUrl?: string;
-  onvif?: string;
-}
-
-function required(envKey: string, fileValue: string | undefined, label: string): string {
-  const value = process.env[envKey] ?? fileValue;
-  if (!value) throw new Error(`Missing config: ${label}`);
-  return value;
-}
-
-/** Env + /boot/veezbot.config.json, read once at boot. Reads no child process: safe before the GPIO init. */
+/** Env + the config files (config-file.ts), read once at boot. Reads no child process: safe before the GPIO init. */
 export class LocalConfigService {
-  readonly token: string;
+  readonly identity: RobotIdentity;
   readonly serverUrl: string;
   /** No hardware: mock GPIO, no stream publisher. */
   readonly mock: boolean;
@@ -28,21 +13,30 @@ export class LocalConfigService {
   readonly rtspUrl: string | null;
   /** The IP camera, `http://user:password@host:port` (ONVIF): its PTZ, and its stream without `rtspUrl`. Local only. */
   readonly onvifUrl: string | null;
+  /** GPIO 26 read as the maintenance jumper, unless a HAT needs it (`maintenanceJumper: off`). */
+  readonly maintenanceJumper: boolean;
 
   constructor(private readonly log: LogService) {
-    const file = this.loadFile();
-    this.token     = required('TOKEN', file.token, 'token (env: TOKEN, file: token)');
-    this.serverUrl = required('SERVER_URL', file.serverUrl, 'serverUrl (env: SERVER_URL, file: serverUrl)');
+    const file = this.loadFiles();
+    const { identity, created } = loadIdentity(effectiveValue('identityKey', file));
+    this.identity  = identity;
+    this.log.info(`Identity ${identity.fingerprint} (${created ? `generated: ${IDENTITY_FILE}` : identity.source}), public key ${identity.publicKey}`);
+    // Never missing: a robot that can't start can't show its local page either, where the address gets fixed.
+    this.serverUrl = effectiveServerUrl(file);
     this.mock      = process.env['MOCK'] === 'true';
-    this.rtspUrl   = process.env['RTSP_URL'] ?? file.rtspUrl ?? null;
-    this.onvifUrl  = process.env['ONVIF_URL'] ?? file.onvif ?? null;
+    this.rtspUrl   = effectiveValue('rtspUrl', file) ?? null;
+    this.onvifUrl  = effectiveValue('onvif', file) ?? null;
+    this.maintenanceJumper = effectiveValue('maintenanceJumper', file) !== 'off';
     const set = (v: string | null) => (v ? 'set' : 'none');
-    this.log.info(`serverUrl=${this.serverUrl} rtsp=${set(this.rtspUrl)} onvif=${set(this.onvifUrl)}${this.mock ? ' (mock)' : ''}`);
+    this.log.info(`serverUrl=${this.serverUrl}${effectiveValue('serverUrl', file) ? '' : ' (default)'} rtsp=${set(this.rtspUrl)} onvif=${set(this.onvifUrl)}${this.mock ? ' (mock)' : ''}`);
   }
 
-  private loadFile(): ConfigFile {
-    if (!existsSync(CONFIG_PATH)) return {};
-    this.log.info(`Loaded from ${CONFIG_PATH}`);
-    return JSON.parse(readFileSync(CONFIG_PATH, 'utf-8')) as ConfigFile;
+  private loadFiles(): LocalConfigFile {
+    const reads = readConfigFiles();
+    for (const read of reads) {
+      if (read.state === 'unreadable') throw new Error(`Cannot read ${read.path}: permission denied`);
+      if (read.state === 'loaded') this.log.info(`Loaded from ${read.path}`);
+    }
+    return mergeConfigFiles(reads);
   }
 }

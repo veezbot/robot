@@ -7,6 +7,7 @@ import { initGpio, terminateGpio } from './control/gpio-factory';
 import { openBattery } from './telemetry/battery';
 import { CommandService } from './command/command.service';
 import { SocketService } from './socket/socket.service';
+import { PairingService } from './pairing/pairing.service';
 import { RemoteConfigService } from './config/remote-config.service';
 import { HealthRegistry } from './health/health.registry';
 import { ControlService } from './control/control.service';
@@ -21,6 +22,14 @@ import { TelemetryService } from './telemetry/telemetry.service';
 import { ChatService } from './chat/chat.service';
 import { UpdateService } from './update/update.service';
 import { RUNTIME } from './runtime';
+import { OpDispatcher } from '@veezbot/robot-lib';
+import { ROBOT_OP_HANDLERS } from './ops/robot-ops';
+import { LocalPageService } from './local-page/local-page.service';
+import { MaintenanceService } from './maintenance/maintenance.service';
+import { WifiService } from './wifi/wifi.service';
+import { RemoteOpsService } from './remote/remote-ops.service';
+import { applySetupFile } from './setup/setup-file';
+import { saveNetwork, wifiManaged } from './wifi/nmcli';
 
 /** Past this, a stuck teardown no longer holds the exit (systemd would SIGKILL us later anyway). */
 const SHUTDOWN_TIMEOUT_MS = 8_000;
@@ -28,8 +37,12 @@ const SHUTDOWN_TIMEOUT_MS = 8_000;
 const log = new LogService();
 log.info(`VeezBot Robot ${VERSION}`);
 
+// Before the local config: the server and camera of an SD card's setup file apply on this very start.
+const setupWifi   = applySetupFile(log.child('setup'));
 const localConfig = new LocalConfigService(log.child('config'));
 initGpio(localConfig.mock, log.child('gpio'));
+const maintenance = new MaintenanceService(localConfig.maintenanceJumper, log.child('maintenance'));
+maintenance.start();
 
 // Publishers a crash or a SIGKILL left behind still hold the camera. No shell: pkill never matches itself.
 for (const pattern of ['rpicam-vid', 'ffmpeg-whip', 'libcamera']) spawnSync('pkill', ['-f', pattern]);
@@ -37,6 +50,23 @@ for (const pattern of ['rpicam-vid', 'ffmpeg-whip', 'libcamera']) spawnSync('pki
 const health       = new HealthRegistry();
 const command      = new CommandService(log.child('command'));
 const socket       = new SocketService(localConfig, log.child('socket'));
+const pairing      = new PairingService(socket, localConfig, log.child('pairing'));
+const wifi         = new WifiService(localConfig.identity.fingerprint, log.child('wifi'));
+wifi.start();
+if (setupWifi && wifiManaged()) {
+  const setupLog = log.child('setup');
+  saveNetwork(setupWifi.ssid, setupWifi.password).then(
+    () => setupLog.info(`Wi-Fi ${setupWifi.ssid} saved: joined when in range`),
+    (e: unknown) => setupLog.error(`Wi-Fi ${setupWifi.ssid} not saved: ${String(e)}`),
+  );
+} else if (setupWifi) {
+  log.child('setup').warn(`Wi-Fi ${setupWifi.ssid} ignored: this system's Wi-Fi is not managed by the robot (no NetworkManager, or a container)`);
+}
+const dispatcher   = new OpDispatcher(ROBOT_OP_HANDLERS);
+const localPage    = new LocalPageService(dispatcher, pairing, maintenance, wifi, localConfig.identity.fingerprint,
+  (reason) => void shutdown(reason), log.child('local-page'));
+localPage.start();
+new RemoteOpsService(socket, dispatcher, localConfig.identity.fingerprint, (reason) => void shutdown(reason), log.child('remote-ops'));
 const remoteConfig = new RemoteConfigService(socket, log.child('remote-config'));
 const camera       = localConfig.onvifUrl && !localConfig.mock ? new OnvifCamera(localConfig.onvifUrl) : null;
 const rtsp         = new RtspUrl(localConfig, camera, log.child('camera'));
@@ -59,6 +89,9 @@ async function shutdown(reason: string, then: 'exit' | 'reboot' = 'exit', code =
   const timeout = setTimeout(() => { log.error('Shutdown timed out, exiting'); process.exit(1); }, SHUTDOWN_TIMEOUT_MS);
   await state.request('asleep', 'shutdown');
   socket.close();
+  localPage.stop();
+  maintenance.stop();
+  wifi.stop();
   terminateGpio();
   clearTimeout(timeout);
   if (then === 'reboot' && RUNTIME === 'docker') {

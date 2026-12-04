@@ -26,6 +26,16 @@ export function markResultReported(): void {
   try { if (existsSync(RESULT_FILE)) renameSync(RESULT_FILE, REPORTED_RESULT_FILE); } catch { /* reported again next time */ }
 }
 
+/** The last version that reached the server, and when (`<version> <ISO date>`). */
+export function readConnectedMarker(): { version: string; at: string } | null {
+  try {
+    const [version, at] = readFileSync(CONNECTED_FILE, 'utf-8').trim().split(' ');
+    return version && at ? { version, at } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function writeConnectedMarker(version: string): void {
   try {
     mkdirSync(join(VEEZBOT_HOME, 'run'), { recursive: true });

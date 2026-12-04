@@ -2,11 +2,11 @@
 // VeezBot - veezbot.com
 // Run FROM dev machine. Picks which build the Pi runs: `dev` (veezbot-dev, dist/ synced by deploy:dist) or `release`
 // (veezbot, /opt/veezbot/current, kept up to date by the server). Only one is enabled, so a reboot keeps the mode.
-// Usage: node scripts/pi-mode.mjs [dev|release]  (no argument: show the current mode). With SERVER_URL and TOKEN set,
+// Usage: node scripts/pi-mode.mjs [dev|release]  (no argument: show the current mode). With SERVER_URL and IDENTITY_KEY set,
 // `release` also points the release at that server (/boot/veezbot.config.json); the workspace's `pi:release <env>` sets them.
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scp, ssh, remote, writeRobotConfig, SCRIPTS_DIR, PI_DIR } from './pi.mjs';
+import { scp, ssh, remote, writeRobotConfig, releaseConfigPath, SCRIPTS_DIR, PI_DIR } from './pi.mjs';
 
 const DEV = 'veezbot-dev';
 const RELEASE = 'veezbot';
@@ -36,10 +36,11 @@ async function enterReleaseMode() {
   if (!(await succeeds('[ -e /opt/veezbot/current ]'))) {
     throw new Error('No release installed on the Pi: run the install command from the README first.');
   }
-  const { TOKEN, SERVER_URL } = process.env;
-  if (TOKEN && SERVER_URL) {
-    console.log(`==> Writing /boot/veezbot.config.json (${SERVER_URL})...`);
-    await writeRobotConfig('/boot/veezbot.config.json', { token: TOKEN, serverUrl: SERVER_URL }, { sudo: true });
+  const { IDENTITY_KEY, SERVER_URL } = process.env;
+  if (IDENTITY_KEY && SERVER_URL) {
+    const path = await releaseConfigPath();
+    console.log(`==> Writing ${path} (${SERVER_URL})...`);
+    await writeRobotConfig(path, { identityKey: IDENTITY_KEY, serverUrl: SERVER_URL }, { sudo: true });
   }
   await ssh(`sudo systemctl disable --now ${DEV} 2>/dev/null; sudo systemctl enable --now ${RELEASE}; sudo systemctl restart ${RELEASE}`);
   await ssh('readlink /opt/veezbot/current | xargs basename | sed "s/^/==> Release mode: /"');

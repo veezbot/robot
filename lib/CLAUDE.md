@@ -14,5 +14,11 @@ Public WebSocket contract robot <-> server (zod schemas, types via `z.infer`), a
   `ROBOT_PROTOCOL` (`src/protocol.ts`) in the same commit, whose message carries a `BREAKING:` line: the server then
   keeps older robots in maintenance and updates them. An additive change (optional field, new event) bumps nothing.
 - Never changed, even with a bump: the handshake `auth` and `action:execute` `update` (payload, ack). They are how a
-  robot in maintenance gets updated.
+  robot in maintenance gets updated. (Broken once, by protocol 2: the token gave way to the signed identity.)
+- Identity (`identity.ts`): the robot signs `robotAuthMessage(namespace, engine id)` with its Ed25519 key; a valid
+  but unknown key goes to `/pairing` (`pairing.ts`) until someone claims its code. No shared secret anywhere.
+- `src/ops/`: the op registry (`OPS`), the one source for every entry point (CLI, later REST, MCP, docs).
+  `<Name>Op = defineOp({ name: 'robot.x.y', input, output, runsOn, audience, secrets, readOnly, maintenance, appliedOnRestart })` in `<domain>.ops.ts`, added
+  to `OPS`; flat entry points take string / number / boolean fields only (`opFields`). Contract only: handlers live
+  with the executor (`implement()`), all called through `OpDispatcher.run` (input and output validated).
 - `RobotConfig` stays lean (pins, ptz, audio, video): the server maps its `ControlConfig` to it before sending.

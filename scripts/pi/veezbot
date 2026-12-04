@@ -4,6 +4,7 @@
 #   veezbot update [x.y.z] [--force]   install a release (default: the latest), switch to it, roll back if it never connects
 #   veezbot install [x.y.z]            install and switch, nothing restarted (a Docker robot's first start)
 #   veezbot version | status | logs
+#   veezbot <command> [--help] [--json]  any other command: the release's Node CLI (veezbot help lists them)
 # The robot app starts `update` outside its own process tree (systemd-run, or detached in Docker), so it survives the
 # restart it triggers.
 set -euo pipefail
@@ -186,6 +187,14 @@ cmd_status() {
   else systemctl status "$SERVICE" --no-pager; fi
 }
 
+# The ops of the registry (robot-lib's OPS, src/cli): run from `current`, so they always match the running release.
+run_node_cli() {
+  [ -f "$CURRENT/cli.js" ] || die "the installed release has no Node CLI: sudo veezbot update"
+  "$NODE_BIN/node" "$CURRENT/cli.js" "$@"
+}
+
+usage() { sed -n '4,7p' "$0" | sed 's/^# \{0,1\}//'; }
+
 cmd_logs() {
   if [ "$RUNTIME" = docker ]; then exec tail -n 100 -f "$APP_LOG"
   else exec journalctl -u "$SERVICE" -f -n 100; fi
@@ -195,7 +204,13 @@ case "${1:-}" in
   update)   shift; cmd_update "$@" ;;
   install)  shift; cmd_install "$@" ;;
   version)  current_version ;;
-  status)   cmd_status ;;
+  # The service's state, then the robot's own (config, last connection); systemctl exits non-zero when it is stopped.
+  # --json: the robot's only, one parseable document.
+  status)   shift
+            case " $* " in *" --json "*) ;; *) cmd_status || true; echo ;; esac
+            run_node_cli status "$@" ;;
   logs)     cmd_logs ;;
-  *)        sed -n '4,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  ""|help|--help|-h)
+            usage; echo; [ -f "$CURRENT/cli.js" ] && run_node_cli help ;;
+  *)        run_node_cli "$@" ;;
 esac

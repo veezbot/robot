@@ -1,4 +1,3 @@
 {
-  "serverUrl": "https://veezbot.com",
-  "token": "your-robot-token-here"
+  "serverUrl": "https://api.veezbot.com"
 }

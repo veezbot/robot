@@ -44,4 +44,4 @@ jobs:
           node scripts/build-release.mjs "$VERSION"
 
       - name: Attach to the release
-        run: gh release upload "$TAG" release/robot.tar.gz release/install.sh release/veezbot release/docker-compose.yml --clobber
+        run: gh release upload "$TAG" release/robot.tar.gz release/install.sh release/veezbot release/cli.js release/docker-compose.yml --clobber
