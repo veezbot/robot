@@ -2,6 +2,23 @@
 import { z } from 'zod';
 import { defineOp } from './op';
 
+/** null: the system's Wi-Fi is not the robot's (no NetworkManager, a container). */
+export const WifiStateSchema = z.object({
+  connected: z.object({ ssid: z.string(), signal: z.number() }).nullable(),
+  saved:     z.array(z.object({ name: z.string(), active: z.boolean() })),
+}).nullable();
+
+export const RobotWifiListOp = defineOp({
+  name:        'robot.wifi.list',
+  summary:     'The Wi-Fi network the robot is connected to and the ones saved on it',
+  description: 'Read on request only. By name: their passwords never leave the robot.',
+  input:       z.object({}),
+  output:      z.object({ wifi: WifiStateSchema }),
+  runsOn:      'robot',
+  audience:    'user',
+  readOnly:    true,
+});
+
 export const RobotWifiScanOp = defineOp({
   name:        'robot.wifi.scan',
   summary:     'List the Wi-Fi networks the robot sees',
@@ -19,7 +36,7 @@ export const RobotWifiRemoveOp = defineOp({
   name:        'robot.wifi.remove',
   summary:     'Forget a Wi-Fi network saved on the robot',
   description: 'Never the one it is connected through: it would go offline (connect it to another network first).',
-  input:       z.object({ name: z.string().min(1).max(64).describe('The saved network, as robot.config.get lists it') }),
+  input:       z.object({ name: z.string().min(1).max(64).describe('The saved network, as robot.wifi.list lists it') }),
   output:      z.object({ removed: z.boolean() }),
   runsOn:      'robot',
   audience:    'user',

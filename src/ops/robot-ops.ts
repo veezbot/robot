@@ -1,8 +1,8 @@
 // VeezBot - veezbot.com
 import { existsSync, rmSync } from 'fs';
 import {
-  implement, OpError, OpErrorCode, OpHandler, RobotConfigGetOp, RobotWifiRemoveOp, RobotCameraDiscoverOp, RobotCameraProbeOp, RobotConfigSetOp, RobotIdentityResetOp,
-  RobotLogsOp, RobotMaintenanceLeaveOp, RobotPinSetOp, RobotResetOp, RobotStatusOp, RobotWifiAddOp, RobotWifiScanOp,
+  implement, OpError, OpErrorCode, OpHandler, RobotConfigGetOp, RobotWifiListOp, RobotWifiRemoveOp, RobotCameraDiscoverOp, RobotCameraGetOp, RobotCameraProbeOp, RobotConfigSetOp, RobotIdentityResetOp,
+  RobotLogsOp, RobotMaintenanceLeaveOp, RobotPinGetOp, RobotPinSetOp, RobotResetOp, RobotStatusOp, RobotWifiAddOp, RobotWifiScanOp,
 } from '@veezbot/robot-lib';
 import { CONFIG_ENV, effectiveServerUrl, effectiveValue, LocalConfigKey, mergeConfigFiles, readConfigFiles, writeConfigFile } from '../config/config-file';
 import { readConnectedMarker } from '../update/update-files';
@@ -58,12 +58,10 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
 
   implement(RobotConfigGetOp, async () => {
     const file = mergeConfigFiles(readConfigFiles());
-    const camera = (key: 'onvif' | 'rtspUrl') => { const url = effectiveValue(key, file); return url ? maskPassword(url) : null; };
-    const [connected, saved] = wifiManaged() ? await Promise.all([connectedWifi(), savedNetworks()]) : [null, null];
     return {
       serverUrl: effectiveServerUrl(file),
-      camera:    { onvif: camera('onvif'), rtspUrl: camera('rtspUrl') },
-      wifi:      saved ? { connected, saved } : null,
+      camera:    cameraState(file),
+      wifi:      await wifiState(),
       maintenanceJumper:        effectiveValue('maintenanceJumper', file) === 'off' ? 'off' as const : 'on' as const,
       maintenanceJumperInPlace: runningMaintenance()?.state.jumperInPlace ?? false,
       localPagePin:             pinSet(),
@@ -72,6 +70,12 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
   }),
 
   implement(RobotConfigSetOp, async (input) => writeConfigFile(input)),
+
+  implement(RobotCameraGetOp, async () => ({ camera: cameraState(mergeConfigFiles(readConfigFiles())) })),
+
+  implement(RobotWifiListOp, async () => ({ wifi: await wifiState() })),
+
+  implement(RobotPinGetOp, async () => ({ set: pinSet() })),
 
   implement(RobotCameraProbeOp, async (input) => probeCamera(input)),
 
@@ -127,6 +131,19 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
 ];
 
 /** `rtsp://admin:secret@host` → `rtsp://admin:•••@host`: what a page may show of a camera address. */
+/** The camera set on the robot (file or env), passwords masked. */
+function cameraState(file: ReturnType<typeof mergeConfigFiles>) {
+  const camera = (key: 'onvif' | 'rtspUrl') => { const url = effectiveValue(key, file); return url ? maskPassword(url) : null; };
+  return { onvif: camera('onvif'), rtspUrl: camera('rtspUrl') };
+}
+
+/** null: the system's Wi-Fi is not the robot's (no NetworkManager, a container). */
+async function wifiState() {
+  if (!wifiManaged()) return null;
+  const [connected, saved] = await Promise.all([connectedWifi(), savedNetworks()]);
+  return { connected, saved };
+}
+
 function maskPassword(url: string): string {
   try {
     const parsed = new URL(url);

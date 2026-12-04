@@ -2,6 +2,8 @@
 import { z } from 'zod';
 import { ED25519_HEX_RE } from '../identity';
 import { defineOp } from './op';
+import { CameraStateSchema } from './camera.ops';
+import { WifiStateSchema } from './wifi.ops';
 
 export const RobotStatusOp = defineOp({
   name:     'robot.status',
@@ -39,18 +41,14 @@ export const RobotStatusOp = defineOp({
 export const RobotConfigGetOp = defineOp({
   name:        'robot.config.get',
   summary:     'This robot\'s local config as it stands: server, camera, Wi-Fi networks, page PIN',
-  description: 'Read on request only. Passwords never leave the robot: camera addresses come with theirs masked, '
+  description: 'All of it at once (the CLI\'s overview); robot.wifi.list, robot.camera.get and robot.pin.get read one '
+    + 'part each. Read on request only. Passwords never leave the robot: camera addresses come with theirs masked, '
     + 'Wi-Fi networks by name only.',
   input:       z.object({}),
   output:      z.object({
     serverUrl: z.string(),
-    /** Their password masked (`rtsp://admin:•••@host:554/stream`); null when not set. */
-    camera:    z.object({ onvif: z.string().nullable(), rtspUrl: z.string().nullable() }),
-    /** null: the system's Wi-Fi is not the robot's (no NetworkManager, a container). */
-    wifi:      z.object({
-      connected: z.object({ ssid: z.string(), signal: z.number() }).nullable(),
-      saved:     z.array(z.object({ name: z.string(), active: z.boolean() })),
-    }).nullable(),
+    camera:    CameraStateSchema,
+    wifi:      WifiStateSchema,
     maintenanceJumper:        z.enum(['on', 'off']),
     maintenanceJumperInPlace: z.boolean(),
     localPagePin:             z.boolean(),

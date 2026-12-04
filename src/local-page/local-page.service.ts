@@ -249,7 +249,7 @@ export class LocalPageService {
       return send(res, 429, { error: { code: 'pin_blocked', message: 'Too many wrong PINs', hint: `try again in ${Math.ceil((this.pinBlockedUntil - Date.now()) / 60_000)} min` } });
     }
     if (!pinSet()) {
-      throw new OpError(OpErrorCode.InvalidInput, 'No PIN is set for this robot', 'its owner sets one on veezbot.com (Device tab), or use the maintenance mode');
+      throw new OpError(OpErrorCode.InvalidInput, 'No PIN is set for this robot', 'its owner sets one on veezbot.com (Network tab), or use the maintenance mode');
     }
     const { pin } = (parseJson(await readBody(req)) ?? {}) as { pin?: unknown };
     if (typeof pin !== 'string' || !LOCAL_PAGE_PIN_RE.test(pin) || !verifyPin(pin)) {

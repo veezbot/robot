@@ -50,7 +50,7 @@ export class PairingService {
     socket.disconnected.register(() => this.set({ online: false }));
     socket.replaced.register(() => this.set({ replaced: true }));
     socket.info.register(({ robotId, name, webUrl }) => {
-      this.set({ account: { name, url: `${webUrl.replace(/\/$/, '')}/robots?robot=${encodeURIComponent(robotId)}&tab=device` } });
+      this.set({ account: { name, url: `${webUrl.replace(/\/$/, '')}/robots?robot=${encodeURIComponent(robotId)}&tab=network` } });
     });
   }
 

@@ -11,6 +11,20 @@ export const CameraErrorCode = {
   NoStream:     'camera_no_stream',
 } as const;
 
+/** Their password masked (`rtsp://admin:•••@host:554/stream`); null when not set. */
+export const CameraStateSchema = z.object({ onvif: z.string().nullable(), rtspUrl: z.string().nullable() });
+
+export const RobotCameraGetOp = defineOp({
+  name:        'robot.camera.get',
+  summary:     'The IP camera set on the robot, its password masked',
+  description: 'Read on request only. The password never leaves the robot.',
+  input:       z.object({}),
+  output:      z.object({ camera: CameraStateSchema }),
+  runsOn:      'robot',
+  audience:    'user',
+  readOnly:    true,
+});
+
 export const RobotCameraProbeOp = defineOp({
   name:        'robot.camera.probe',
   summary:     'Test a camera before saving it: opens its stream from the robot and reports what it carries',

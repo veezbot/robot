@@ -37,8 +37,8 @@ The Pi installs the robot on its first boot (a few minutes). To pair it, either:
   there), and in `veezbot logs`; enter it on veezbot.com.
 
 The page also sets up the camera and the Wi-Fi. Once the robot is paired it is read-only, unless its owner set a PIN on
-veezbot.com (the robot's Device tab, which also sets the Wi-Fi and the camera from anywhere): typed on the page, it
-unlocks it for 30 minutes, also through the robot's hotspot.
+veezbot.com (the robot's Network tab, which also sets the Wi-Fi from anywhere; the camera is on its Hardware tab):
+typed on the page, it unlocks it for 30 minutes, also through the robot's hotspot.
 
 #### On a running Pi
 
@@ -59,7 +59,7 @@ Wi-Fi set in Raspberry Pi Imager: the robot isn't there yet to open its hotspot.
 |---|---|
 | `veezbot status` / `logs` / `version` | Service and robot status (config, identity, last connection), live logs (the pairing code), installed version |
 | `sudo veezbot update [x.y.z]` | Install a release now, without waiting for the automatic update |
-| `veezbot config get` | The local config as it stands (camera passwords masked, saved Wi-Fi networks), also readable from veezbot.com on request |
+| `veezbot config get` / `camera get` / `wifi list` / `pin get` | The local config as it stands, or one part of it (camera passwords masked, Wi-Fi networks by name), also readable from veezbot.com on request |
 | `sudo veezbot config set --rtsp-url … --onvif …` | Change the local config (applied on the next start) |
 | `sudo veezbot wifi scan` / `wifi add --ssid … --password …` / `wifi remove --name …` | Networks in range, add one (joined when in range), forget a saved one (never the one in use) |
 | `veezbot help` / `veezbot <command> --help` | Every command and its options; `--json` on any of them for scripts |
