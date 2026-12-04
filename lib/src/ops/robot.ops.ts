@@ -2,7 +2,6 @@
 import { z } from 'zod';
 import { ED25519_HEX_RE } from '../identity';
 import { defineOp } from './op';
-import { IdentifySignalsSchema } from '../pairing';
 
 export const RobotStatusOp = defineOp({
   name:     'robot.status',
@@ -33,18 +32,6 @@ export const RobotStatusOp = defineOp({
   runsOn:   'robot',
   audience: 'user',
   readOnly: true,
-});
-
-export const RobotIdentifyOp = defineOp({
-  name:        'robot.identify',
-  summary:     'Make the robot show itself: its board LED blinks, it says its fingerprint, its PTZ camera nods',
-  description: 'To tell which robot is which (a button on veezbot.com and on its local page). '
-    + 'Returns the signals it gives (voice: a sound card, whether a speaker is plugged in can\'t be known).',
-  input:       z.object({}),
-  output:      IdentifySignalsSchema,
-  runsOn:      'robot',
-  audience:    'user',
-  readOnly:    true,
 });
 
 export const RobotConfigSetOp = defineOp({

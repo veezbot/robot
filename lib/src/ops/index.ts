@@ -1,6 +1,6 @@
 // VeezBot - veezbot.com
 import type { Op } from './op';
-import { RobotConfigSetOp, RobotIdentifyOp, RobotStatusOp } from './robot.ops';
+import { RobotConfigSetOp, RobotStatusOp } from './robot.ops';
 import { RobotCameraDiscoverOp, RobotCameraProbeOp } from './camera.ops';
 import { RobotIdentityResetOp, RobotLogsOp, RobotMaintenanceLeaveOp, RobotResetOp } from './maintenance.ops';
 import { RobotWifiAddOp, RobotWifiScanOp } from './wifi.ops';
@@ -17,7 +17,7 @@ export * from './pin.ops';
 
 /** Every op, whoever runs it: the entry points (CLI, REST, MCP, docs) are built by walking this list. */
 export const OPS: readonly Op<any, any>[] = [
-  RobotStatusOp, RobotIdentifyOp, RobotConfigSetOp, RobotCameraProbeOp, RobotCameraDiscoverOp,
+  RobotStatusOp, RobotConfigSetOp, RobotCameraProbeOp, RobotCameraDiscoverOp,
   RobotMaintenanceLeaveOp, RobotIdentityResetOp, RobotResetOp, RobotLogsOp, RobotWifiScanOp, RobotWifiAddOp,
   RobotPinSetOp,
 ];

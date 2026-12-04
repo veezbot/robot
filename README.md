@@ -60,7 +60,6 @@ Wi-Fi set in Raspberry Pi Imager: the robot isn't there yet to open its hotspot.
 | `veezbot status` / `logs` / `version` | Service and robot status (config, identity, last connection), live logs (the pairing code), installed version |
 | `sudo veezbot update [x.y.z]` | Install a release now, without waiting for the automatic update |
 | `sudo veezbot config set --rtsp-url … --onvif …` | Change the local config (applied on the next start) |
-| `veezbot identify` | Which one is it? Its green LED blinks fast, it says its fingerprint, its PTZ camera nods |
 | `sudo veezbot wifi scan` / `wifi add --ssid … --password …` | Networks in range, add one (joined when in range) |
 | `veezbot help` / `veezbot <command> --help` | Every command and its options; `--json` on any of them for scripts |
 

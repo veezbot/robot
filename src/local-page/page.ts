@@ -97,8 +97,6 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
   <section>
     <h2>Status</h2>
     <dl id="status"></dl>
-    <div class="row"><button type="button" id="identify">Show which robot this is</button></div>
-    <div class="msg" id="identify-msg"></div>
   </section>
 
   <section id="pin" hidden>
@@ -261,16 +259,6 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
       const { data } = await call('robot.logs', { lines: 300 });
       const pre = $('logs'); pre.hidden = false; pre.textContent = data.lines.join('\\n'); pre.scrollTop = pre.scrollHeight;
     } catch (e) { maintenanceMessage(e.message, 'bad'); }
-  });
-
-  $('identify').addEventListener('click', async () => {
-    const m = $('identify-msg');
-    try {
-      const { data } = await call('robot.identify');
-      const parts = [data.light && 'its green LED blinks fast', data.camera && 'its camera turns left and right', data.voice && 'it says its name (if a speaker is plugged in)'].filter(Boolean);
-      m.textContent = parts.length ? 'Look at it: ' + parts.join(', ') + '.' : 'This robot has no way to show itself (no LED, speaker or PTZ camera).';
-      m.className = 'msg ok';
-    } catch (e) { m.textContent = e.message; m.className = 'msg bad'; }
   });
 
   function show(id, text, cls) { const m = $(id); m.textContent = text; m.className = 'msg ' + (cls || ''); }

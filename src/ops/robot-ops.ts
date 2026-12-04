@@ -2,7 +2,7 @@
 import { existsSync, rmSync } from 'fs';
 import {
   implement, OpError, OpErrorCode, OpHandler, RobotCameraDiscoverOp, RobotCameraProbeOp, RobotConfigSetOp, RobotIdentityResetOp,
-  RobotIdentifyOp, RobotLogsOp, RobotMaintenanceLeaveOp, RobotPinSetOp, RobotResetOp, RobotStatusOp, RobotWifiAddOp, RobotWifiScanOp,
+  RobotLogsOp, RobotMaintenanceLeaveOp, RobotPinSetOp, RobotResetOp, RobotStatusOp, RobotWifiAddOp, RobotWifiScanOp,
 } from '@veezbot/robot-lib';
 import { CONFIG_ENV, effectiveServerUrl, effectiveValue, LocalConfigKey, mergeConfigFiles, readConfigFiles, writeConfigFile } from '../config/config-file';
 import { readConnectedMarker } from '../update/update-files';
@@ -12,7 +12,6 @@ import { IDENTITY_FILE, readIdentity } from '../identity/identity';
 import { recentLogs } from '../log/log.service';
 import { clearMarker } from '../maintenance/maintenance-files';
 import { runningWifi } from '../wifi/wifi.service';
-import { identify } from '../identify/identify';
 import { hotspotActive, saveNetwork, scan, wifiManaged } from '../wifi/nmcli';
 import { probeCamera } from '../camera/camera-probe';
 import { discoverCameras } from '../camera/ws-discovery';
@@ -53,12 +52,6 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
       lastConnection: readConnectedMarker(),
       localPagePin:   pinSet(),
     };
-  }),
-
-  implement(RobotIdentifyOp, async () => {
-    const file = mergeConfigFiles(readConfigFiles());
-    const identity = readIdentity(effectiveValue('identityKey', file));
-    return identify(identity?.fingerprint ?? 'veezbot', effectiveValue('onvif', file) ?? null);
   }),
 
   implement(RobotConfigSetOp, async (input) => writeConfigFile(input)),

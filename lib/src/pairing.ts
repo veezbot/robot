@@ -10,9 +10,6 @@ export const PairingEvent = {
   Claimed: 'pairing:claimed',
 } as const;
 
-/** What the robot does to show itself: blinks its board LED, speaks (if a speaker is plugged in), nods its PTZ camera. */
-export const IdentifySignalsSchema = z.object({ light: z.boolean(), voice: z.boolean(), camera: z.boolean() });
-export type IdentifySignals = z.infer<typeof IdentifySignalsSchema>;
 
 /** On the `/pairing` namespace, robot -> server. */
 export const PairingRobotEvent = {
