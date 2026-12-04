@@ -10,7 +10,7 @@ import { WifiService } from '../wifi/wifi.service';
 import { HOTSPOT_IP } from '../wifi/nmcli';
 import { RUNTIME } from '../runtime';
 import { LOCAL_PAGE_HTML } from './page';
-import { publishMdns, SHARED_NAME } from './mdns';
+import { publishMdns, SHARED_NAME, type MdnsPublisher } from './mdns';
 import { localPagePort } from './local-page-urls';
 
 const MAX_BODY = 16 * 1024;
@@ -26,14 +26,14 @@ const HOTSPOT_OPS = ['robot.wifi.scan', 'robot.wifi.add'];
 export class LocalPageService {
   private readonly server: Server;
   private readonly mdnsName: string;
-  private stopMdns: (() => void) | null = null;
+  private mdns: MdnsPublisher | null = null;
 
   constructor(
     private readonly dispatcher: OpDispatcher,
     private readonly pairing: PairingService,
     private readonly maintenance: MaintenanceService,
     private readonly wifi: WifiService,
-    fingerprint: string,
+    private readonly fingerprint: string,
     /** Applies a changed local config: the supervisor (systemd, docker-entrypoint.sh) starts the app again. */
     private readonly restart: (reason: string) => void,
     private readonly log: LogService,
@@ -49,12 +49,12 @@ export class LocalPageService {
     this.server.listen(port, () => {
       this.log.info(`Local page on port ${port}`);
       // In a container multicast stays inside its network: the page is reached by the host's address there.
-      if (RUNTIME !== 'docker') this.stopMdns = publishMdns(this.mdnsName, this.log);
+      if (RUNTIME !== 'docker') this.mdns = publishMdns(this.mdnsName, this.fingerprint, port, this.log);
     });
   }
 
   stop(): void {
-    this.stopMdns?.();
+    this.mdns?.stop();
     this.server.close();
   }
 
@@ -108,6 +108,8 @@ export class LocalPageService {
       maintenance: this.maintenance.state,
       wifi:   { ...this.wifi.state, viaHotspot: this.viaHotspot(req) },
       code:   code && { ...code, qr: await QRCode.toString(code.url, { type: 'svg', margin: 1 }) },
+      /** The other robots on this network (DNS-SD), so `veezbot.local`, whichever robot answers it, leads to any of them. */
+      robots: this.mdns?.peers() ?? [],
       status: await this.dispatcher.run('robot.status', {}),
       ops:    this.dispatcher.ops.filter((op) => this.allowed(op, req)).map((op) => op.name),
     };

@@ -86,6 +86,14 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
   <section>
     <h2>Status</h2>
     <dl id="status"></dl>
+    <div class="row"><button type="button" id="identify">Show which robot this is</button></div>
+    <div class="msg" id="identify-msg"></div>
+  </section>
+
+  <section id="robots" hidden>
+    <h2>Other robots on this network</h2>
+    <p class="muted">veezbot.local leads to any one of them: open the one you want.</p>
+    <ul id="robots-list"></ul>
   </section>
 
   <section id="camera" hidden>
@@ -165,6 +173,15 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
     row(dl, 'Runtime', s.runtime, '');
     if (s.lastConnection) row(dl, 'Last connection', new Date(s.lastConnection.at).toLocaleString() + ' (' + s.lastConnection.version + ')', '');
 
+    $('robots').hidden = !state.robots.length;
+    const robots = $('robots-list'); robots.textContent = '';
+    for (const r of state.robots) {
+      const li = document.createElement('li'); const a = document.createElement('a');
+      a.className = 'button'; a.style.width = '100%'; a.style.marginTop = '6px';
+      a.href = r.url; a.textContent = r.fingerprint + ' · ' + r.url;
+      li.append(a); robots.append(li);
+    }
+
     $('camera').hidden = !state.ops.includes('robot.config.set');
     const w = state.wifi;
     $('wifi').hidden = !state.ops.includes('robot.wifi.add');
@@ -212,6 +229,16 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
       const { data } = await call('robot.logs', { lines: 300 });
       const pre = $('logs'); pre.hidden = false; pre.textContent = data.lines.join('\\n'); pre.scrollTop = pre.scrollHeight;
     } catch (e) { maintenanceMessage(e.message, 'bad'); }
+  });
+
+  $('identify').addEventListener('click', async () => {
+    const m = $('identify-msg');
+    try {
+      const { data } = await call('robot.identify');
+      const parts = [data.light && 'its green LED blinks fast', data.camera && 'its camera turns left and right', data.voice && 'it says its name (if a speaker is plugged in)'].filter(Boolean);
+      m.textContent = parts.length ? 'Look at it: ' + parts.join(', ') + '.' : 'This robot has no way to show itself (no LED, speaker or PTZ camera).';
+      m.className = 'msg ok';
+    } catch (e) { m.textContent = e.message; m.className = 'msg bad'; }
   });
 
   let wifiMessageSet = false;
