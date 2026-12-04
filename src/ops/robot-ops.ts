@@ -1,7 +1,7 @@
 // VeezBot - veezbot.com
 import { existsSync, rmSync } from 'fs';
 import {
-  implement, OpError, OpErrorCode, OpHandler, RobotCameraDiscoverOp, RobotCameraProbeOp, RobotConfigSetOp, RobotIdentityResetOp,
+  implement, OpError, OpErrorCode, OpHandler, RobotConfigGetOp, RobotWifiRemoveOp, RobotCameraDiscoverOp, RobotCameraProbeOp, RobotConfigSetOp, RobotIdentityResetOp,
   RobotLogsOp, RobotMaintenanceLeaveOp, RobotPinSetOp, RobotResetOp, RobotStatusOp, RobotWifiAddOp, RobotWifiScanOp,
 } from '@veezbot/robot-lib';
 import { CONFIG_ENV, effectiveServerUrl, effectiveValue, LocalConfigKey, mergeConfigFiles, readConfigFiles, writeConfigFile } from '../config/config-file';
@@ -13,7 +13,7 @@ import { recentLogs } from '../log/log.service';
 import { clearMarker } from '../maintenance/maintenance-files';
 import { runningMaintenance } from '../maintenance/maintenance.service';
 import { runningWifi } from '../wifi/wifi.service';
-import { hotspotActive, saveNetwork, scan, wifiManaged } from '../wifi/nmcli';
+import { connectedWifi, forgetNetwork, hotspotActive, savedNetworks, saveNetwork, scan, wifiManaged } from '../wifi/nmcli';
 import { probeCamera } from '../camera/camera-probe';
 import { discoverCameras } from '../camera/ws-discovery';
 import { pinSet, writePin } from '../local-page/pin';
@@ -56,6 +56,21 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
     };
   }),
 
+  implement(RobotConfigGetOp, async () => {
+    const file = mergeConfigFiles(readConfigFiles());
+    const camera = (key: 'onvif' | 'rtspUrl') => { const url = effectiveValue(key, file); return url ? maskPassword(url) : null; };
+    const [connected, saved] = wifiManaged() ? await Promise.all([connectedWifi(), savedNetworks()]) : [null, null];
+    return {
+      serverUrl: effectiveServerUrl(file),
+      camera:    { onvif: camera('onvif'), rtspUrl: camera('rtspUrl') },
+      wifi:      saved ? { connected, saved } : null,
+      maintenanceJumper:        effectiveValue('maintenanceJumper', file) === 'off' ? 'off' as const : 'on' as const,
+      maintenanceJumperInPlace: runningMaintenance()?.state.jumperInPlace ?? false,
+      localPagePin:             pinSet(),
+      env:                      Object.values(CONFIG_ENV).filter((name) => Boolean(process.env[name])),
+    };
+  }),
+
   implement(RobotConfigSetOp, async (input) => writeConfigFile(input)),
 
   implement(RobotCameraProbeOp, async (input) => probeCamera(input)),
@@ -91,6 +106,15 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
     return { networks: hotspot ? runningWifi()?.seen ?? [] : await scan() };
   }),
 
+  implement(RobotWifiRemoveOp, async ({ name }) => {
+    requireWifi();
+    const network = (await savedNetworks()).find((n) => n.name === name);
+    if (!network) throw new OpError(OpErrorCode.InvalidInput, `No saved network named ${name}`);
+    if (network.active) throw new OpError(OpErrorCode.InvalidInput, `The robot is connected through ${name}`, 'connect it to another network first, or it goes offline');
+    await forgetNetwork(name);
+    return { removed: true };
+  }),
+
   implement(RobotWifiAddOp, async ({ ssid, password }) => {
     requireWifi();
     await saveNetwork(ssid, password);
@@ -101,6 +125,18 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
     return { status: 'joining' as const };
   }),
 ];
+
+/** `rtsp://admin:secret@host` → `rtsp://admin:•••@host`: what a page may show of a camera address. */
+function maskPassword(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (!parsed.password) return url;
+    parsed.password = '•••';
+    return parsed.toString().replace(/\/$/, '').replace(encodeURIComponent('•••'), '•••');
+  } catch {
+    return '(not a URL)';
+  }
+}
 
 function requireWifi(): void {
   if (!wifiManaged()) throw new OpError(OpErrorCode.InvalidInput, 'The Wi-Fi of this system is not managed by the robot', 'Set it up on the host (no NetworkManager, or a container)');

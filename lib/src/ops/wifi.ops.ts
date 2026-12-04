@@ -15,6 +15,16 @@ export const RobotWifiScanOp = defineOp({
   readOnly: true,
 });
 
+export const RobotWifiRemoveOp = defineOp({
+  name:        'robot.wifi.remove',
+  summary:     'Forget a Wi-Fi network saved on the robot',
+  description: 'Never the one it is connected through: it would go offline (connect it to another network first).',
+  input:       z.object({ name: z.string().min(1).max(64).describe('The saved network, as robot.config.get lists it') }),
+  output:      z.object({ removed: z.boolean() }),
+  runsOn:      'robot',
+  audience:    'user',
+});
+
 export const RobotWifiAddOp = defineOp({
   name:        'robot.wifi.add',
   summary:     'Give the robot a Wi-Fi network; from its setup hotspot, it leaves the hotspot to join it',

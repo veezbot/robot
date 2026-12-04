@@ -36,6 +36,32 @@ export const RobotStatusOp = defineOp({
   readOnly: true,
 });
 
+export const RobotConfigGetOp = defineOp({
+  name:        'robot.config.get',
+  summary:     'This robot\'s local config as it stands: server, camera, Wi-Fi networks, page PIN',
+  description: 'Read on request only. Passwords never leave the robot: camera addresses come with theirs masked, '
+    + 'Wi-Fi networks by name only.',
+  input:       z.object({}),
+  output:      z.object({
+    serverUrl: z.string(),
+    /** Their password masked (`rtsp://admin:•••@host:554/stream`); null when not set. */
+    camera:    z.object({ onvif: z.string().nullable(), rtspUrl: z.string().nullable() }),
+    /** null: the system's Wi-Fi is not the robot's (no NetworkManager, a container). */
+    wifi:      z.object({
+      connected: z.object({ ssid: z.string(), signal: z.number() }).nullable(),
+      saved:     z.array(z.object({ name: z.string(), active: z.boolean() })),
+    }).nullable(),
+    maintenanceJumper:        z.enum(['on', 'off']),
+    maintenanceJumperInPlace: z.boolean(),
+    localPagePin:             z.boolean(),
+    /** Env vars set for this process, overriding the files. */
+    env:                      z.array(z.string()),
+  }),
+  runsOn:   'robot',
+  audience: 'user',
+  readOnly: true,
+});
+
 export const RobotConfigSetOp = defineOp({
   name:        'robot.config.set',
   summary:     'Write the robot\'s local config (server, camera, identity); applied on the next start',

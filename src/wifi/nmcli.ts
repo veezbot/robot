@@ -89,6 +89,26 @@ export async function saveNetwork(ssid: string, password: string | undefined): P
   if (!add.ok) throw new Error(add.err.trim());
 }
 
+/** The Wi-Fi it is connected to (not the hotspot), from the last scan's cache: no radio scan for this. */
+export async function connectedWifi(): Promise<{ ssid: string; signal: number } | null> {
+  const { out } = await nmcli(['-t', '-f', 'ACTIVE,SSID,SIGNAL', 'device', 'wifi', 'list', '--rescan', 'no']);
+  const [, ssid, signal] = out.split('\n').map(fields).find(([active, ssid]) => active === 'yes' && ssid) ?? [];
+  return ssid && !(await hotspotActive()) ? { ssid, signal: Number(signal) || 0 } : null;
+}
+
+/** The Wi-Fi connections NetworkManager keeps (the hotspot aside), by name: Raspberry Pi Imager's is `preconfigured`. */
+export async function savedNetworks(): Promise<{ name: string; active: boolean }[]> {
+  const { out } = await nmcli(['-t', '-f', 'NAME,TYPE,ACTIVE', 'connection', 'show']);
+  return out.split('\n').filter(Boolean).map(fields)
+    .filter(([name, type]) => name !== HOTSPOT_CONNECTION && type === '802-11-wireless')
+    .map(([name, , active]) => ({ name: name!, active: active === 'yes' }));
+}
+
+export async function forgetNetwork(name: string): Promise<void> {
+  const { ok, err } = await nmcli(['connection', 'delete', name]);
+  if (!ok) throw new Error(err.trim());
+}
+
 export async function join(ssid: string): Promise<{ ok: boolean; error: string }> {
   const { ok, err } = await nmcli(['--wait', '45', 'connection', 'up', ssid], 60_000);
   return { ok, error: err.trim() };
