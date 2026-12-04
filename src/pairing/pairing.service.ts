@@ -1,11 +1,7 @@
 // VeezBot - veezbot.com
 import { io, Socket } from 'socket.io-client';
 import QRCode from 'qrcode';
-import {
-  ErrorCode, PairingClaimedSchema, PairingCodeSchema, PairingEvent, PairingRobotEvent, RobotNamespace,
-  type IdentifySignals, type PairingCode, type PairingPage,
-} from '@veezbot/robot-lib';
-import { localPageUrls } from '../local-page/local-page-urls';
+import { ErrorCode, PairingClaimedSchema, PairingCodeSchema, PairingEvent, RobotNamespace, type PairingCode } from '@veezbot/robot-lib';
 import { LocalConfigService } from '../config/local-config.service';
 import { LogService } from '../log/log.service';
 import { ROBOT_SOCKET_OPTIONS, SocketService } from '../socket/socket.service';
@@ -13,7 +9,6 @@ import { signedAuth } from '../socket/signed-auth';
 import { writeConnectedMarker } from '../update/update-files';
 import { VERSION } from '../version';
 import { Notifier } from '../notifier';
-import { identify } from '../identify/identify';
 
 /** What the server said of this identity: null until it answered once. The local page locks itself unless false. */
 export interface PairingState {
@@ -67,11 +62,7 @@ export class PairingService {
 
     // The server accepted this release's identity: healthy for the updater too, or a first install of a robot nobody
     // has claimed yet would roll back (and an install without a previous release would fail).
-    pairing.on('connect', () => {
-      writeConnectedMarker(VERSION);
-      this.set({ online: true });
-      pairing.emit(PairingRobotEvent.Page, { urls: localPageUrls(this.localConfig.identity.fingerprint) } satisfies PairingPage);
-    });
+    pairing.on('connect', () => { writeConnectedMarker(VERSION); this.set({ online: true }); });
     pairing.on('disconnect', () => this.set({ online: false, code: null }));
 
     pairing.on(PairingEvent.Code, (raw: unknown) => {
@@ -87,14 +78,6 @@ export class PairingService {
       this.stop();
       this.set({ paired: true, code: null });
       this.socket.reconnect();
-    });
-
-    pairing.on(PairingEvent.Identify, (_raw: unknown, ack?: (signals: IdentifySignals) => void) => {
-      const { fingerprint } = this.localConfig.identity;
-      this.log.warn(`*** ${fingerprint}: someone near this robot asks it to show itself, before adding it to their account ***`);
-      const signals = identify(fingerprint, this.localConfig.onvifUrl);
-      this.log.info(`Identify: LED ${signals.light ? 'blinking' : 'none'}, voice ${signals.voice ? 'on' : 'none'}, camera ${signals.camera ? 'nodding' : 'none'}`);
-      if (typeof ack === 'function') ack(signals);
     });
 
     pairing.on('connect_error', (error: Error) => {

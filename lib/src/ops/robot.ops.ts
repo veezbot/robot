@@ -36,7 +36,7 @@ export const RobotStatusOp = defineOp({
 export const RobotIdentifyOp = defineOp({
   name:        'robot.identify',
   summary:     'Make the robot show itself: its board LED blinks, it says its fingerprint, its PTZ camera nods',
-  description: 'To tell which robot is which; also what a nearby pairing asks the robot before it is claimed. '
+  description: 'To tell which robot is which (a button on veezbot.com and on its local page). '
     + 'Returns the signals it gives (voice: a sound card, whether a speaker is plugged in can\'t be known).',
   input:       z.object({}),
   output:      IdentifySignalsSchema,
