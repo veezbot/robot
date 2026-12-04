@@ -11,3 +11,4 @@ export * from './identity';
 export * from './pairing';
 export * from './local-page';
 export * from './ops';
+export * from './remote-op';

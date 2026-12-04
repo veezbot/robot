@@ -27,6 +27,7 @@ import { ROBOT_OP_HANDLERS } from './ops/robot-ops';
 import { LocalPageService } from './local-page/local-page.service';
 import { MaintenanceService } from './maintenance/maintenance.service';
 import { WifiService } from './wifi/wifi.service';
+import { RemoteOpsService } from './remote/remote-ops.service';
 
 /** Past this, a stuck teardown no longer holds the exit (systemd would SIGKILL us later anyway). */
 const SHUTDOWN_TIMEOUT_MS = 8_000;
@@ -48,9 +49,11 @@ const socket       = new SocketService(localConfig, log.child('socket'));
 const pairing      = new PairingService(socket, localConfig, log.child('pairing'));
 const wifi         = new WifiService(localConfig.identity.fingerprint, log.child('wifi'));
 wifi.start();
-const localPage    = new LocalPageService(new OpDispatcher(ROBOT_OP_HANDLERS), pairing, maintenance, wifi, localConfig.identity.fingerprint,
+const dispatcher   = new OpDispatcher(ROBOT_OP_HANDLERS);
+const localPage    = new LocalPageService(dispatcher, pairing, maintenance, wifi, localConfig.identity.fingerprint,
   (reason) => void shutdown(reason), log.child('local-page'));
 localPage.start();
+new RemoteOpsService(socket, dispatcher, localConfig.identity.fingerprint, (reason) => void shutdown(reason), log.child('remote-ops'));
 const remoteConfig = new RemoteConfigService(socket, log.child('remote-config'));
 const camera       = localConfig.onvifUrl && !localConfig.mock ? new OnvifCamera(localConfig.onvifUrl) : null;
 const rtsp         = new RtspUrl(localConfig, camera, log.child('camera'));

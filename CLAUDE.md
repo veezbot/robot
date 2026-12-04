@@ -29,6 +29,7 @@ src/
 ├── wifi/      # NetworkManager (nmcli): no network 45 s after boot → open setup hotspot veezbot-XXXX + captive portal (DNS → page)
 ├── maintenance/ # Physical presence: GPIO 26 jumper (boot or held 3 s), SD card file, MAINTENANCE=1; marker in VEEZBOT_HOME
 ├── ops/       # Handlers of the registry's `runsOn: 'robot'` ops (lib/src/ops)
+├── remote/    # The owner on veezbot.com: ops relayed by the server (op:run), the local page's addresses reported on connect
 ├── cli/       # Node CLI (cli.js): a command per robot op, built from the registry; scripts/pi/veezbot forwards to it
 ├── socket/    # Socket.IO client → /robot namespace, auth signed per connection (signed-auth); handle() validates server payloads
 ├── state/     # Desired vs actual state, reconcile()
@@ -59,9 +60,11 @@ src/
   hardware side effect at import time. Always open pins through `gpio-factory`, never import pigpio directly
 - **Optional hardware**: missing hardware (no pigpio, no INA219) is a normal setup, logged as info, never an error;
   the server config decides what is used (`pins`, `ptz`, `audio`, `video`). The local config holds only what the server
-  must never send: secrets and local sources (URLs the robot opens). Scripts writing it merge (`writeRobotConfig`)
+  never stores: secrets and local sources (URLs the robot opens). The owner may set them from veezbot.com (an op the
+  server relays as is, never stored nor logged) or locally (page, SD card file). Scripts writing it merge (`writeRobotConfig`)
 
-- **Ops**: an action someone triggers on the robot (CLI, later the server relay and the local page) is an op of the
+- **Ops**: an action someone triggers on the robot (CLI, the local page, the owner on veezbot.com through the server's
+  `op:run` relay, `src/remote/`) is an op of the
   registry (`lib/src/ops`, `defineOp`), implemented in `src/ops/` with `implement()`; entry points are built from
   the registry, never a hand-written command. Bash (`scripts/pi/*`) only bootstraps (install.sh, before Node) or
   updates (`veezbot update`, outside the release so it can roll a broken one back); it calls the Node CLI otherwise
