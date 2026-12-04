@@ -1,4 +1,5 @@
 // VeezBot - veezbot.com
+import { z } from 'zod';
 
 /**
  * A robot's identity is an Ed25519 key pair it generates itself: the private key never leaves it, the server knows the
@@ -18,7 +19,12 @@ export const RobotNamespace = {
  */
 export const RobotSessionEvent = {
   Replaced: 'session:replaced',
+  /** Sent on connect: which robot this identity is, and where its owner manages it (its local page links to it). */
+  Info:     'session:info',
 } as const;
+
+export const RobotSessionInfoSchema = z.object({ robotId: z.string(), name: z.string(), webUrl: z.url() });
+export type RobotSessionInfo = z.infer<typeof RobotSessionInfoSchema>;
 
 /**
  * What the robot signs to connect: the connection's Engine.IO id, picked by the server for each connection and known to

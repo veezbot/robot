@@ -23,6 +23,8 @@ export interface PairingState {
   code:   PairingCode | null;
   /** Another device or process with this identity holds the session: this one stays offline until restarted. */
   replaced: boolean;
+  /** Once paired and connected: its name and its page on veezbot.com (kept while offline). */
+  account:  { name: string; url: string } | null;
 }
 
 /**
@@ -31,7 +33,7 @@ export interface PairingState {
  */
 export class PairingService {
   private pairing: Socket | null = null;
-  private current: PairingState = { paired: null, online: false, code: null, replaced: false };
+  private current: PairingState = { paired: null, online: false, code: null, replaced: false, account: null };
   readonly changed = new Notifier<PairingState>();
 
   constructor(
@@ -47,6 +49,9 @@ export class PairingService {
     });
     socket.disconnected.register(() => this.set({ online: false }));
     socket.replaced.register(() => this.set({ replaced: true }));
+    socket.info.register(({ robotId, name, webUrl }) => {
+      this.set({ account: { name, url: `${webUrl.replace(/\/$/, '')}/robots?robot=${encodeURIComponent(robotId)}&tab=device` } });
+    });
   }
 
   get state(): PairingState {

@@ -1,6 +1,8 @@
 // VeezBot - veezbot.com
 import { io, Socket } from 'socket.io-client';
-import { ErrorCode, ROBOT_PROTOCOL, RobotNamespace, RobotSessionEvent, type WsResponse } from '@veezbot/robot-lib';
+import {
+  ErrorCode, ROBOT_PROTOCOL, RobotNamespace, RobotSessionEvent, RobotSessionInfoSchema, type RobotSessionInfo, type WsResponse,
+} from '@veezbot/robot-lib';
 import { Notifier } from '../notifier';
 import { LogService } from '../log/log.service';
 import { LocalConfigService } from '../config/local-config.service';
@@ -33,6 +35,8 @@ export class SocketService {
   readonly unpaired     = new Notifier();
   /** Another connection with this identity took over: no reconnection until the next start, or both would take turns. */
   readonly replaced     = new Notifier();
+  /** Which robot this identity is on the server, sent on each connection. */
+  readonly info         = new Notifier<RobotSessionInfo>();
   private wasReplaced   = false;
 
   constructor(localConfig: LocalConfigService, private readonly log: LogService) {
@@ -48,6 +52,7 @@ export class SocketService {
     });
 
     this.socket.on(RobotSessionEvent.Replaced, () => { this.wasReplaced = true; });
+    this.handle(RobotSessionEvent.Info, RobotSessionInfoSchema, (info) => this.info.emit(info));
 
     this.socket.on('ws:ping', (ack: () => void) => { ack(); this.heartbeat.emit(); });
 

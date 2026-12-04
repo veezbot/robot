@@ -163,6 +163,13 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
     return body;
   }
 
+  function link(dl, label, text, href) {
+    const dt = document.createElement('dt'); dt.textContent = label;
+    const dd = document.createElement('dd'); const a = document.createElement('a');
+    a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = text;
+    dd.append(a); dl.append(dt, dd);
+  }
+
   function row(dl, label, value, cls) {
     const dt = document.createElement('dt'); dt.textContent = label;
     const dd = document.createElement('dd'); dd.textContent = value; if (cls) dd.className = cls;
@@ -209,7 +216,9 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
 
     const dl = $('status'); dl.textContent = '';
     row(dl, 'Server', (s.config.serverUrl || 'not set') + (state.online ? ' · connected' : ' · not reachable'), state.online ? 'ok' : 'bad');
-    row(dl, 'Account', state.paired === null ? 'unknown (server not reached yet)' : state.paired ? 'paired' : 'not paired', state.paired ? 'ok' : '');
+    row(dl, 'Account', state.paired === null ? 'unknown (server not reached yet)' : state.paired ? 'paired' + (state.account ? ' as ' + state.account.name : '') : 'not paired', state.paired ? 'ok' : '');
+    if (state.account) link(dl, 'On veezbot.com', 'Open its settings', state.account.url);
+    row(dl, 'Local address', state.addresses.length ? state.addresses.map((u) => u.replace(/^http:[/][/]/, '').replace(/[/]$/, '')).join(', ') : 'none (in a container: use the host address)', '');
     row(dl, 'Camera', s.config.onvifSet ? 'ONVIF set' : s.config.rtspUrlSet ? 'RTSP set' : 'none', '');
     row(dl, 'Runtime', s.runtime, '');
     if (s.lastConnection) row(dl, 'Last connection', new Date(s.lastConnection.at).toLocaleString() + ' (' + s.lastConnection.version + ')', '');

@@ -12,7 +12,7 @@ import { HOTSPOT_IP } from '../wifi/nmcli';
 import { RUNTIME } from '../runtime';
 import { LOCAL_PAGE_HTML } from './page';
 import { publishMdns, SHARED_NAME, type MdnsPublisher } from './mdns';
-import { localPagePort } from './local-page-urls';
+import { localPagePort, localPageUrls } from './local-page-urls';
 import { pinSet, verifyPin } from './pin';
 
 const MAX_BODY = 16 * 1024;
@@ -164,7 +164,7 @@ export class LocalPageService {
   }
 
   private async state(req: IncomingMessage) {
-    const { paired, online, code, replaced } = this.pairing.state;
+    const { paired, online, code, replaced, account } = this.pairing.state;
     return {
       host:   `${this.mdnsName}.local`,
       locked: this.locked(req),
@@ -173,6 +173,9 @@ export class LocalPageService {
       paired,
       online,
       replaced,
+      account,
+      /** Where this page is reached on the robot's network (its IPv4 addresses, then its .local name). */
+      addresses: localPageUrls(this.fingerprint),
       /** `mine`: this browser took control; `taken` by another one otherwise. */
       maintenance: { ...this.maintenance.state, mine: this.inMaintenance(req) },
       wifi:   { ...this.wifi.state, viaHotspot: this.viaHotspot(req), taken: this.viaHotspot(req) && this.wifi.state.windowOpen && !this.hotspotFree(req) },
