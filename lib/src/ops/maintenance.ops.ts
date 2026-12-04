@@ -4,14 +4,13 @@ import { defineOp } from './op';
 
 export const RobotMaintenanceLeaveOp = defineOp({
   name:        'robot.maintenance.leave',
-  summary:     'Leave the maintenance entered by the SD card file or a held jumper; the robot restarts',
-  description: 'A jumper left in place or MAINTENANCE=1 keeps it in maintenance: remove it, then restart.',
+  summary:     'Leave maintenance: the device in control gives it back, the local page locks again',
+  description: 'A jumper left in place opens a new 2 minute window at the next start: remove it.',
   input:       z.object({}),
   output:      z.object({ left: z.boolean() }),
   runsOn:      'robot',
   audience:    'user',
   maintenance: true,
-  appliedOnRestart: true,
 });
 
 export const RobotIdentityResetOp = defineOp({

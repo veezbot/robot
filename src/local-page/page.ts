@@ -44,14 +44,19 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
     <p class="muted">Another device or process connected with this robot's identity (a copied SD card, a second install) and took its place. Stop the other one, then restart this robot.</p>
   </section>
 
+  <section id="jumper-left" hidden>
+    <p class="bad">The maintenance jumper is in place (GPIO 26, header pins 37 and 39): remove it, or it opens a maintenance window at every start.</p>
+  </section>
+
   <section id="maintenance" class="banner" hidden>
     <h2>Maintenance</h2>
     <p class="muted" id="maintenance-why"></p>
-    <div class="row">
+    <div class="row" id="maintenance-take-row" hidden><button type="button" class="primary" id="maintenance-take">Take control</button></div>
+    <div class="row" id="maintenance-actions">
       <button type="button" id="identity-reset">New identity (pair again)</button>
       <button type="button" class="danger" id="factory-reset">Factory reset</button>
       <button type="button" id="show-logs">Show logs</button>
-      <button type="button" id="leave" hidden>Leave maintenance</button>
+      <button type="button" id="leave">Leave maintenance</button>
     </div>
     <pre id="logs" hidden></pre>
     <div class="msg" id="maintenance-msg"></div>
@@ -182,11 +187,17 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
       + 'Once the robot is paired, the PIN unlocks this page (also through its hotspot, without internet). Forgotten: the maintenance mode.';
     $('pin-remove').hidden = !state.pin.set;
     const m = state.maintenance;
+    $('jumper-left').hidden = !m.jumperInPlace;
     $('maintenance').hidden = !m.active;
     if (m.active) {
-      $('maintenance-why').textContent = MAINTENANCE_WHY[m.trigger] || '';
-      $('leave').hidden = !state.ops.includes('robot.maintenance.leave') || !['file', 'held'].includes(m.trigger);
+      $('maintenance-why').textContent = (MAINTENANCE_WHY[m.trigger] || '') + ' ' + (m.mine
+        ? 'This device is in control: nobody else can use maintenance until you leave it (or 30 minutes without using this page).'
+        : m.taken ? 'Another device took control.'
+        : 'The first device to take control gets every action; the window closes at ' + new Date(m.windowUntil).toLocaleTimeString() + '.');
+      $('maintenance-take-row').hidden = m.mine || m.taken;
+      $('maintenance-actions').hidden = !m.mine;
     }
+    if (state.wifi.taken && !wifiMessageSet) wifiMessage('Another phone is setting up the Wi-Fi of this robot.', 'muted');
 
     $('pairing').hidden = !state.code;
     if (state.code) {
@@ -232,10 +243,10 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
   }
 
   const MAINTENANCE_WHY = {
-    env:    'MAINTENANCE=1 is set: remove it, then restart, to leave.',
-    jumper: 'The jumper (GPIO 26, header pins 37 and 39) is in place: remove it, then restart, to leave.',
-    file:   'Entered with the veezbot-maintenance file of the SD card (now removed).',
-    held:   'Entered with the jumper held 3 seconds.',
+    env:    'Opened by MAINTENANCE=1 at start.',
+    jumper: 'Opened by the jumper in place at start.',
+    file:   'Opened by the veezbot-maintenance file of the SD card (now removed).',
+    held:   'Opened by the jumper held 3 seconds.',
   };
 
   function maintenanceMessage(text, cls) { const m = $('maintenance-msg'); m.textContent = text; m.className = 'msg ' + (cls || ''); }
@@ -253,7 +264,19 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
     'Give this robot a new identity? The account it belongs to loses it; it then shows a new pairing code.', 'New identity.'));
   $('factory-reset').addEventListener('click', () => restartingOp('robot.reset',
     'Factory reset? The server address, the camera and the identity are forgotten.', 'Reset.'));
-  $('leave').addEventListener('click', () => restartingOp('robot.maintenance.leave', null, 'Maintenance left.'));
+  $('leave').addEventListener('click', async () => {
+    try { await call('robot.maintenance.leave'); maintenanceMessage('Maintenance left.', 'ok'); refresh(); }
+    catch (e) { maintenanceMessage(e.message, 'bad'); }
+  });
+  $('maintenance-take').addEventListener('click', async () => {
+    try {
+      const res = await fetch('/api/maintenance/take', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const body = await res.json();
+      if (body.error) throw new Error(body.error.message + (body.error.hint ? ' (' + body.error.hint + ')' : ''));
+      maintenanceMessage('');
+      refresh();
+    } catch (e) { maintenanceMessage(e.message, 'bad'); }
+  });
   $('show-logs').addEventListener('click', async () => {
     try {
       const { data } = await call('robot.logs', { lines: 300 });

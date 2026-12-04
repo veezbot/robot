@@ -11,6 +11,7 @@ import { VERSION } from '../version';
 import { IDENTITY_FILE, readIdentity } from '../identity/identity';
 import { recentLogs } from '../log/log.service';
 import { clearMarker } from '../maintenance/maintenance-files';
+import { runningMaintenance } from '../maintenance/maintenance.service';
 import { runningWifi } from '../wifi/wifi.service';
 import { hotspotActive, saveNetwork, scan, wifiManaged } from '../wifi/nmcli';
 import { probeCamera } from '../camera/camera-probe';
@@ -51,6 +52,7 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
       identity:       identityStatus(effectiveValue('identityKey', file)),
       lastConnection: readConnectedMarker(),
       localPagePin:   pinSet(),
+      maintenanceJumperInPlace: runningMaintenance()?.state.jumperInPlace ?? false,
     };
   }),
 
@@ -61,10 +63,9 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
   implement(RobotCameraDiscoverOp, async () => ({ cameras: await discoverCameras() })),
 
   implement(RobotMaintenanceLeaveOp, async () => {
-    if (!clearMarker()) {
-      throw new OpError(OpErrorCode.NotInMaintenance, 'Not in maintenance by the SD card file or a held jumper',
-        'A jumper at boot or MAINTENANCE=1: remove it, then restart');
-    }
+    // From the CLI (no running app here): only the marker that would reopen a window at the next start.
+    const maintenance = runningMaintenance();
+    if (maintenance) maintenance.leave(); else clearMarker();
     return { left: true };
   }),
 

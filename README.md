@@ -66,12 +66,14 @@ Wi-Fi set in Raspberry Pi Imager: the robot isn't there yet to open its hotspot.
 #### Maintenance
 
 Takes a paired robot back without its account: its page then offers everything again, a new identity (to pair it
-again) and a factory reset included. Proves someone is at the robot:
+again) and a factory reset included. Like WPS, a trigger opens a 2 minute window: the first device to press **Take
+control** on the page gets it, the others stay read-only, until it leaves (or 30 minutes without using the page). The
+triggers prove someone is at the robot:
 
 - **Jumper**: GPIO 26 to GND, header pins 37 and 39 (inner row, the last two pins at the USB ports' end): in place at
-  boot, or held 3 s while running (a screwdriver's tip will do). Leave it: remove it, then restart.
-- **SD card**: an empty file named `veezbot-maintenance` next to `veezbot.config.json`; removed once read, the
-  page's **Leave maintenance** ends it.
+  boot, or held 3 s while running (a screwdriver's tip will do). Left in place it opens nothing more until it is removed
+  and held again, but it opens a window at every start: the page and veezbot.com remind you to remove it.
+- **SD card**: an empty file named `veezbot-maintenance` next to `veezbot.config.json`, removed once read.
 
 ```
  pin 37  GPIO 26  o o  pin 38

@@ -5,9 +5,7 @@ import { configPaths } from '../config/config-file';
 import { VEEZBOT_HOME } from '../update/update-files';
 
 export type MaintenanceTrigger = 'env' | 'jumper' | 'file' | 'held';
-type MarkedTrigger = Extract<MaintenanceTrigger, 'file' | 'held'>;
-
-/** Maintenance entered by the SD card file or a held jumper: kept across the restarts its own changes cause. */
+/** Written before a restart its own changes cause, so the window reopens once the robot is back; consumed at start. */
 const MARKER = join(VEEZBOT_HOME, 'maintenance');
 /** An empty file put on the SD card from a PC, next to veezbot.config.json; consumed on entry. */
 export const MAINTENANCE_TRIGGER_FILE = 'veezbot-maintenance';
@@ -24,16 +22,16 @@ export function consumeTriggerFile(): boolean {
   return found;
 }
 
-export function readMarker(): MarkedTrigger | null {
-  try {
-    const trigger = readFileSync(MARKER, 'utf-8').trim();
-    return trigger === 'held' ? 'held' : 'file';
-  } catch {
-    return null;
-  }
+const TRIGGERS: readonly MaintenanceTrigger[] = ['env', 'jumper', 'file', 'held'];
+
+export function consumeMarker(): MaintenanceTrigger | null {
+  let trigger: string;
+  try { trigger = readFileSync(MARKER, 'utf-8').trim(); } catch { return null; }
+  rmSync(MARKER, { force: true });
+  return TRIGGERS.find((t) => t === trigger) ?? 'file';
 }
 
-export function writeMarker(trigger: MarkedTrigger): void {
+export function writeMarker(trigger: MaintenanceTrigger): void {
   mkdirSync(dirname(MARKER), { recursive: true });
   writeFileSync(MARKER, `${trigger}
 `);

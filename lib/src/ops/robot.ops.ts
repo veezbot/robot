@@ -28,6 +28,8 @@ export const RobotStatusOp = defineOp({
     lastConnection: z.object({ version: z.string(), at: z.string() }).nullable(),
     /** A PIN unlocks its local page while it is paired (`robot.pin.set`). */
     localPagePin: z.boolean(),
+    /** The maintenance jumper is shorted right now: left in place, it opens a maintenance window at every start. */
+    maintenanceJumperInPlace: z.boolean(),
   }),
   runsOn:   'robot',
   audience: 'user',

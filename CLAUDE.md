@@ -26,7 +26,7 @@ src/
 ├── pairing/   # Unknown identity: waits on /pairing, shows its code (log box + QR), back to /robot once claimed; PairingState
 ├── local-page/ # HTTP page on the LAN (port 80, Docker 4320, LOCAL_PAGE_PORT) + mDNS veezbot-xxxx.local, veezbot.local, DNS-SD _veezbot._tcp (lists the other robots): runs ops
 ├── wifi/      # NetworkManager (nmcli): no network 45 s after boot → open setup hotspot veezbot-XXXX + captive portal (DNS → page)
-├── maintenance/ # Physical presence: GPIO 26 jumper (boot or held 3 s), SD card file, MAINTENANCE=1; marker in VEEZBOT_HOME
+├── maintenance/ # Physical presence: GPIO 26 jumper (boot or held 3 s), SD card file, MAINTENANCE=1 → a 2 min window, the first page session takes control (WPS-like)
 ├── ops/       # Handlers of the registry's `runsOn: 'robot'` ops (lib/src/ops)
 ├── setup/     # veezbot-setup.json on the SD card (made on veezbot.com): server, camera, Wi-Fi applied at start; its pairing token presented on /pairing
 ├── remote/    # The owner on veezbot.com: ops relayed by the server (op:run), the local page's addresses reported on connect
@@ -79,7 +79,8 @@ src/
 - Pins: only the configured ones are driven; rest = their `defaultValue`, not 0
 - Local page: every action is an op through the dispatcher, never its own logic; a write op restarts the app to apply
   it; only `readOnly` ops while the robot is paired (or its pairing unknown) unless its PIN unlocked this browser
-  (`robot.pin.set`, hash in `VEEZBOT_HOME`, 30 min cookie session), `maintenance` ops only in maintenance, everything in maintenance
+  (`robot.pin.set`, hash in `VEEZBOT_HOME`); `maintenance` ops, and everything else, only for the session that took
+  control of a maintenance window. Sessions are cookies bound to the client's IP; the hotspot's Wi-Fi setup goes to the first phone using it
 - Fail-fast on a broken identity (`InvalidSignature`), pairing on an unknown one (`UnknownRobot`), fail-gracefully on
   hardware (return `null`, log, continue). No shared secret: the publish token comes from the server per connection
 - Config is immutable once loaded — services read it, never write it
