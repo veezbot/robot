@@ -2,7 +2,7 @@
 import { existsSync, rmSync } from 'fs';
 import {
   implement, OpError, OpErrorCode, OpHandler, RobotCameraDiscoverOp, RobotCameraProbeOp, RobotConfigSetOp, RobotIdentityResetOp,
-  RobotIdentifyOp, RobotLogsOp, RobotMaintenanceLeaveOp, RobotResetOp, RobotStatusOp, RobotWifiAddOp, RobotWifiScanOp,
+  RobotIdentifyOp, RobotLogsOp, RobotMaintenanceLeaveOp, RobotPinSetOp, RobotResetOp, RobotStatusOp, RobotWifiAddOp, RobotWifiScanOp,
 } from '@veezbot/robot-lib';
 import { CONFIG_ENV, effectiveServerUrl, effectiveValue, LocalConfigKey, mergeConfigFiles, readConfigFiles, writeConfigFile } from '../config/config-file';
 import { readConnectedMarker } from '../update/update-files';
@@ -16,6 +16,7 @@ import { identify } from '../identify/identify';
 import { hotspotActive, saveNetwork, scan, wifiManaged } from '../wifi/nmcli';
 import { probeCamera } from '../camera/camera-probe';
 import { discoverCameras } from '../camera/ws-discovery';
+import { pinSet, writePin } from '../local-page/pin';
 
 /** The generated key file and the configured key: what a new identity, or a reset, removes. */
 function removeIdentity(): string[] {
@@ -50,6 +51,7 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
       },
       identity:       identityStatus(effectiveValue('identityKey', file)),
       lastConnection: readConnectedMarker(),
+      localPagePin:   pinSet(),
     };
   }),
 
@@ -80,8 +82,11 @@ export const ROBOT_OP_HANDLERS: OpHandler<any, any>[] = [
     const others = (Object.keys(CONFIG_ENV) as LocalConfigKey[]).filter((key) => key !== 'identityKey');
     removed.push(...writeConfigFile(Object.fromEntries(others.map((key) => [key, null]))).changed);
     if (clearMarker()) removed.push('maintenance');
+    if (pinSet()) { writePin(null); removed.push('local page PIN'); }
     return { removed };
   }),
+
+  implement(RobotPinSetOp, async ({ pin }) => ({ set: writePin(pin) })),
 
   implement(RobotLogsOp, async ({ lines }) => ({ lines: recentLogs(lines) })),
 

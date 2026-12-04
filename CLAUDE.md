@@ -78,8 +78,8 @@ src/
   through as plain arguments
 - Pins: only the configured ones are driven; rest = their `defaultValue`, not 0
 - Local page: every action is an op through the dispatcher, never its own logic; a write op restarts the app to apply
-  it; only `readOnly` ops while the robot is paired (or its pairing unknown), `maintenance` ops only in maintenance,
-  everything in maintenance
+  it; only `readOnly` ops while the robot is paired (or its pairing unknown) unless its PIN unlocked this browser
+  (`robot.pin.set`, hash in `VEEZBOT_HOME`, 30 min cookie session), `maintenance` ops only in maintenance, everything in maintenance
 - Fail-fast on a broken identity (`InvalidSignature`), pairing on an unknown one (`UnknownRobot`), fail-gracefully on
   hardware (return `null`, log, continue). No shared secret: the publish token comes from the server per connection
 - Config is immutable once loaded — services read it, never write it

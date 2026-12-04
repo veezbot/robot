@@ -27,6 +27,8 @@ export const RobotStatusOp = defineOp({
       source:      z.enum(['config', 'generated']),
     }).nullable(),
     lastConnection: z.object({ version: z.string(), at: z.string() }).nullable(),
+    /** A PIN unlocks its local page while it is paired (`robot.pin.set`). */
+    localPagePin: z.boolean(),
   }),
   runsOn:   'robot',
   audience: 'user',

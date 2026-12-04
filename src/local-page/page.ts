@@ -59,7 +59,18 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
 
   <section id="locked" hidden>
     <h2>Read-only</h2>
-    <p class="muted">This robot is paired with an account: change its settings from veezbot.com.</p>
+    <p class="muted" id="locked-why"></p>
+    <form id="unlock-form" hidden>
+      <label for="unlock-pin">PIN</label>
+      <input id="unlock-pin" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}">
+      <div class="row"><button type="submit" class="primary">Unlock</button></div>
+    </form>
+    <div class="msg" id="unlock-msg"></div>
+  </section>
+
+  <section id="unlocked" hidden>
+    <p class="ok">Unlocked with the PIN on this browser, for 30 minutes.</p>
+    <div class="row"><button type="button" id="lock">Lock</button></div>
   </section>
 
   <section id="pairing" hidden>
@@ -88,6 +99,18 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
     <dl id="status"></dl>
     <div class="row"><button type="button" id="identify">Show which robot this is</button></div>
     <div class="msg" id="identify-msg"></div>
+  </section>
+
+  <section id="pin" hidden>
+    <h2>Page PIN</h2>
+    <p class="muted" id="pin-intro"></p>
+    <label for="pin-new">New PIN (6 digits)</label>
+    <input id="pin-new" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}">
+    <div class="row">
+      <button type="button" class="primary" id="pin-save">Save PIN</button>
+      <button type="button" id="pin-remove" hidden>Remove PIN</button>
+    </div>
+    <div class="msg" id="pin-msg"></div>
   </section>
 
   <section id="robots" hidden>
@@ -151,6 +174,15 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
     $('subtitle').textContent = state.host + ' · version ' + s.version;
     $('replaced').hidden = !state.replaced;
     $('locked').hidden = !state.locked || state.paired === null;
+    $('locked-why').textContent = state.pin.set
+      ? 'This robot is paired with an account: type its PIN to change its settings here, or change them from veezbot.com.'
+      : 'This robot is paired with an account: change its settings from veezbot.com, where its owner can also set a PIN to unlock this page.';
+    $('unlock-form').hidden = !state.pin.set;
+    $('unlocked').hidden = !state.pin.unlocked;
+    $('pin').hidden = !state.ops.includes('robot.pin.set');
+    $('pin-intro').textContent = (state.pin.set ? 'A PIN is set. ' : 'No PIN yet. ')
+      + 'Once the robot is paired, the PIN unlocks this page (also through its hotspot, without internet). Forgotten: the maintenance mode.';
+    $('pin-remove').hidden = !state.pin.set;
     const m = state.maintenance;
     $('maintenance').hidden = !m.active;
     if (m.active) {
@@ -239,6 +271,37 @@ export const LOCAL_PAGE_HTML = /* html */ `<!DOCTYPE html>
       m.textContent = parts.length ? 'Look at it: ' + parts.join(', ') + '.' : 'This robot has no way to show itself (no LED, speaker or PTZ camera).';
       m.className = 'msg ok';
     } catch (e) { m.textContent = e.message; m.className = 'msg bad'; }
+  });
+
+  function show(id, text, cls) { const m = $(id); m.textContent = text; m.className = 'msg ' + (cls || ''); }
+
+  async function post(path, input) {
+    const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input || {}) });
+    const body = await res.json();
+    if (body.error) throw new Error(body.error.message + (body.error.hint ? ' (' + body.error.hint + ')' : ''));
+    return body;
+  }
+
+  $('unlock-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await post('/api/unlock', { pin: $('unlock-pin').value.trim() });
+      $('unlock-pin').value = ''; show('unlock-msg', '');
+      refresh();
+    } catch (err) { show('unlock-msg', err.message, 'bad'); }
+  });
+  $('lock').addEventListener('click', async () => { await post('/api/lock'); refresh(); });
+
+  $('pin-save').addEventListener('click', async () => {
+    const pin = $('pin-new').value.trim();
+    if (!/^[0-9]{6}$/.test(pin)) { show('pin-msg', '6 digits.', 'bad'); return; }
+    try { await call('robot.pin.set', { pin }); $('pin-new').value = ''; show('pin-msg', 'PIN saved.', 'ok'); refresh(); }
+    catch (err) { show('pin-msg', err.message, 'bad'); }
+  });
+  $('pin-remove').addEventListener('click', async () => {
+    if (!confirm('Remove the PIN? Once paired, this page is then read-only.')) return;
+    try { await call('robot.pin.set', { pin: null }); show('pin-msg', 'PIN removed.', 'ok'); refresh(); }
+    catch (err) { show('pin-msg', err.message, 'bad'); }
   });
 
   let wifiMessageSet = false;
