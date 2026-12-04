@@ -10,10 +10,9 @@ import { WifiService } from '../wifi/wifi.service';
 import { HOTSPOT_IP } from '../wifi/nmcli';
 import { RUNTIME } from '../runtime';
 import { LOCAL_PAGE_HTML } from './page';
-import { publishMdns } from './mdns';
+import { publishMdns, SHARED_NAME } from './mdns';
+import { localPagePort } from './local-page-urls';
 
-/** Port 80 on a Pi (the hotspot's captive portal needs it, the service runs as root); a free one in a container. */
-const DEFAULT_PORT = RUNTIME === 'docker' ? 4320 : 80;
 const MAX_BODY = 16 * 1024;
 /** Lets the response reach the browser before the process exits. */
 const RESTART_DELAY_MS = 500;
@@ -44,7 +43,7 @@ export class LocalPageService {
   }
 
   start(): void {
-    const port = Number(process.env.LOCAL_PAGE_PORT) || DEFAULT_PORT;
+    const port = localPagePort();
     // A busy or forbidden port is not fatal: the robot works without its page.
     this.server.on('error', (err: NodeJS.ErrnoException) => this.log.warn(`Local page unavailable on port ${port}: ${err.code ?? err.message}`));
     this.server.listen(port, () => {
@@ -145,7 +144,7 @@ export class LocalPageService {
   private trustedHost(req: IncomingMessage): boolean {
     const host = (req.headers.host ?? '').replace(/:\d+$/, '').toLowerCase();
     const machine = hostname().toLowerCase();
-    return host === `${this.mdnsName}.local` || host === 'localhost' || host === machine || host === `${machine}.local`
+    return host === `${this.mdnsName}.local` || host === SHARED_NAME || host === 'localhost' || host === machine || host === `${machine}.local`
       || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || /^\[[0-9a-f:.]+\]$/.test(host);
   }
 }

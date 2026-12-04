@@ -26,8 +26,10 @@ runcmd:
   - curl -fsSL https://github.com/veezbot/robot/releases/latest/download/install.sh | bash
 ```
 
-The Pi installs the robot on its first boot (a few minutes), then shows its code on its page,
-`http://veezbot-xxxx.local` from a device on the same network, and in `veezbot logs`. The page also sets up the
+The Pi installs the robot on its first boot (a few minutes), then appears on veezbot.com under **Robots → Add a robot →
+Robots detected near you** for a browser behind the same box, with a link to its page; asked to show itself, its green
+LED blinks fast (it also speaks with a speaker plugged in, and nods a PTZ camera). Otherwise it shows its code on its page,
+`http://veezbot.local` from a device on the same network (`http://veezbot-xxxx.local` with several robots), and in `veezbot logs`. The page also sets up the
 camera (find it, test it, save it) until the robot is paired, then only shows its status.
 
 #### On a running Pi
@@ -50,6 +52,7 @@ Wi-Fi set in Raspberry Pi Imager: the robot isn't there yet to open its hotspot.
 | `veezbot status` / `logs` / `version` | Service and robot status (config, identity, last connection), live logs (the pairing code), installed version |
 | `sudo veezbot update [x.y.z]` | Install a release now, without waiting for the automatic update |
 | `sudo veezbot config set --rtsp-url … --onvif …` | Change the local config (applied on the next start) |
+| `veezbot identify` | Which one is it? Its green LED blinks fast, it says its fingerprint, its PTZ camera nods |
 | `sudo veezbot wifi scan` / `wifi add --ssid … --password …` | Networks in range, add one (joined when in range) |
 | `veezbot help` / `veezbot <command> --help` | Every command and its options; `--json` on any of them for scripts |
 
