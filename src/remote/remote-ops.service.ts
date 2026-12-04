@@ -24,7 +24,8 @@ export class RemoteOpsService {
     log: LogService,
   ) {
     socket.connected.register(() => {
-      socket.emit(RobotLocalPageEvent.Report, { urls: localPageUrls(fingerprint) } satisfies LocalPageReport);
+      const ops = dispatcher.ops.filter((op) => remoteOp(op.name)).map((op) => op.name);
+      socket.emit(RobotLocalPageEvent.Report, { urls: localPageUrls(fingerprint), ops } satisfies LocalPageReport);
     });
 
     socket.handle(RobotOpEvent.Run, RemoteOpRequestSchema, async ({ name, input }, rawAck) => {
