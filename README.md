@@ -26,11 +26,19 @@ runcmd:
   - curl -fsSL https://github.com/veezbot/robot/releases/latest/download/install.sh | bash
 ```
 
-The Pi installs the robot on its first boot (a few minutes), then appears on veezbot.com under **Robots → Add a robot →
-Robots detected near you** for a browser behind the same box, with a link to its page; asked to show itself, its green
-LED blinks fast (it also speaks with a speaker plugged in, and nods a PTZ camera). Otherwise it shows its code on its page,
-`http://veezbot.local` from a device on the same network (`http://veezbot-xxxx.local` with several robots), and in `veezbot logs`. The page also sets up the
-camera (find it, test it, save it) until the robot is paired, then only shows its status.
+The Pi installs the robot on its first boot (a few minutes). To pair it, either:
+
+- **Prepare its SD card** (no code to type, works on any network, an office's included): on veezbot.com, **Robots → Add
+  a robot → Prepare its SD card** downloads `veezbot-setup.json` (a one-time key, valid 7 days; optionally the Wi-Fi and
+  the camera, which stay in the file and never reach veezbot). Copy it to the card's boot partition, next to
+  `veezbot.config.json` if there is one: the robot applies it when it starts, deletes it, and joins your account. The
+  same file on the card of a robot already installed pairs it, or moves it to another Wi-Fi.
+- **Its code**: on its page, `http://veezbot.local` from a device on the same network (which lists the other robots
+  there), and in `veezbot logs`; enter it on veezbot.com.
+
+The page also sets up the camera and the Wi-Fi. Once the robot is paired it is read-only, unless its owner set a PIN on
+veezbot.com (the robot's Device tab, which also sets the Wi-Fi and the camera from anywhere): typed on the page, it
+unlocks it for 30 minutes, also through the robot's hotspot.
 
 #### On a running Pi
 
@@ -44,7 +52,7 @@ on veezbot.com (the robot's General tab): it disconnects and shows a new code to
 Moved away from its Wi-Fi, or the Wi-Fi changed? A minute after boot without a network, the robot opens its own open
 network, `veezbot-XXXX`: join it from a phone, its page opens on its own and lists the networks to choose from; the Pi
 then joins yours. Through that hotspot only the Wi-Fi can be set, for 15 minutes after it starts (restart the Pi to
-reopen it); unused, it steps aside every 5 minutes to try the known networks again. (A first install needs the
+reopen it), or anything with the page's PIN; unused, it steps aside every 5 minutes to try the known networks again. (A first install needs the
 Wi-Fi set in Raspberry Pi Imager: the robot isn't there yet to open its hotspot.)
 
 | On the Pi | |

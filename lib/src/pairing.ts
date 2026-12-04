@@ -1,5 +1,6 @@
 // VeezBot - veezbot.com
 import { z } from 'zod';
+import { PAIRING_TOKEN_RE } from './setup';
 
 /** On the `/pairing` namespace, server → robot. */
 export const PairingEvent = {
@@ -12,6 +13,22 @@ export const PairingEvent = {
 /** What the robot does to show itself: blinks its board LED, speaks (if a speaker is plugged in), nods its PTZ camera. */
 export const IdentifySignalsSchema = z.object({ light: z.boolean(), voice: z.boolean(), camera: z.boolean() });
 export type IdentifySignals = z.infer<typeof IdentifySignalsSchema>;
+
+/** On the `/pairing` namespace, robot -> server. */
+export const PairingRobotEvent = {
+  /** The pairing token of its SD card's setup file (acked `PairingRedeemResult`): claimed by it, `Claimed` follows. */
+  Redeem: 'pairing:redeem',
+} as const;
+
+export const PairingRedeemSchema = z.object({ token: z.string().regex(PAIRING_TOKEN_RE) });
+export type PairingRedeem = z.infer<typeof PairingRedeemSchema>;
+
+export const PairingRedeemError = {
+  /** Unknown, used, expired or revoked: the robot forgets it and shows its code. */
+  Invalid:     'token_invalid',
+  RateLimited: 'rate_limited',
+} as const;
+export type PairingRedeemResult = { robotId: string } | { error: (typeof PairingRedeemError)[keyof typeof PairingRedeemError] };
 
 export const PairingCodeSchema = z.object({
   code:      z.string(),

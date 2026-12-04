@@ -28,6 +28,8 @@ import { LocalPageService } from './local-page/local-page.service';
 import { MaintenanceService } from './maintenance/maintenance.service';
 import { WifiService } from './wifi/wifi.service';
 import { RemoteOpsService } from './remote/remote-ops.service';
+import { applySetupFile } from './setup/setup-file';
+import { saveNetwork, wifiManaged } from './wifi/nmcli';
 
 /** Past this, a stuck teardown no longer holds the exit (systemd would SIGKILL us later anyway). */
 const SHUTDOWN_TIMEOUT_MS = 8_000;
@@ -35,6 +37,8 @@ const SHUTDOWN_TIMEOUT_MS = 8_000;
 const log = new LogService();
 log.info(`VeezBot Robot ${VERSION}`);
 
+// Before the local config: the server and camera of an SD card's setup file apply on this very start.
+const setupWifi   = applySetupFile(log.child('setup'));
 const localConfig = new LocalConfigService(log.child('config'));
 initGpio(localConfig.mock, log.child('gpio'));
 const maintenance = new MaintenanceService(localConfig.maintenanceJumper, log.child('maintenance'));
@@ -49,6 +53,15 @@ const socket       = new SocketService(localConfig, log.child('socket'));
 const pairing      = new PairingService(socket, localConfig, log.child('pairing'));
 const wifi         = new WifiService(localConfig.identity.fingerprint, log.child('wifi'));
 wifi.start();
+if (setupWifi && wifiManaged()) {
+  const setupLog = log.child('setup');
+  saveNetwork(setupWifi.ssid, setupWifi.password).then(
+    () => setupLog.info(`Wi-Fi ${setupWifi.ssid} saved: joined when in range`),
+    (e: unknown) => setupLog.error(`Wi-Fi ${setupWifi.ssid} not saved: ${String(e)}`),
+  );
+} else if (setupWifi) {
+  log.child('setup').warn(`Wi-Fi ${setupWifi.ssid} ignored: this system's Wi-Fi is not managed by the robot (no NetworkManager, or a container)`);
+}
 const dispatcher   = new OpDispatcher(ROBOT_OP_HANDLERS);
 const localPage    = new LocalPageService(dispatcher, pairing, maintenance, wifi, localConfig.identity.fingerprint,
   (reason) => void shutdown(reason), log.child('local-page'));

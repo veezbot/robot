@@ -1,7 +1,11 @@
 // VeezBot - veezbot.com
 import { io, Socket } from 'socket.io-client';
 import QRCode from 'qrcode';
-import { ErrorCode, PairingClaimedSchema, PairingCodeSchema, PairingEvent, RobotNamespace, type PairingCode } from '@veezbot/robot-lib';
+import {
+  ErrorCode, PairingClaimedSchema, PairingCodeSchema, PairingEvent, PairingRedeemError, PairingRobotEvent, RobotNamespace,
+  type PairingCode, type PairingRedeem, type PairingRedeemResult,
+} from '@veezbot/robot-lib';
+import { clearPairingToken, readPairingToken } from '../setup/setup-file';
 import { LocalConfigService } from '../config/local-config.service';
 import { LogService } from '../log/log.service';
 import { ROBOT_SOCKET_OPTIONS, SocketService } from '../socket/socket.service';
@@ -36,7 +40,11 @@ export class PairingService {
     private readonly log: LogService,
   ) {
     socket.unpaired.register(() => { this.set({ paired: false }); this.start(); });
-    socket.connected.register(() => this.set({ paired: true, online: true, code: null }));
+    socket.connected.register(() => {
+      this.set({ paired: true, online: true, code: null });
+      // Already someone's robot: a setup file's token has nothing left to do (the server would refuse it anyway).
+      if (readPairingToken()) { clearPairingToken(); this.log.info('Already paired: the pairing token of the setup file is dropped'); }
+    });
     socket.disconnected.register(() => this.set({ online: false }));
     socket.replaced.register(() => this.set({ replaced: true }));
   }
@@ -62,7 +70,7 @@ export class PairingService {
 
     // The server accepted this release's identity: healthy for the updater too, or a first install of a robot nobody
     // has claimed yet would roll back (and an install without a previous release would fail).
-    pairing.on('connect', () => { writeConnectedMarker(VERSION); this.set({ online: true }); });
+    pairing.on('connect', () => { writeConnectedMarker(VERSION); this.set({ online: true }); this.redeem(pairing); });
     pairing.on('disconnect', () => this.set({ online: false, code: null }));
 
     pairing.on(PairingEvent.Code, (raw: unknown) => {
@@ -87,6 +95,23 @@ export class PairingService {
         process.exit(1);
       }
       if (!pairing.active) setTimeout(() => pairing.connect(), ROBOT_SOCKET_OPTIONS.reconnectionDelayMax);
+    });
+  }
+
+  /** The SD card's pairing token, if any: the robot joins its account without a code. Kept until the server answered. */
+  private redeem(pairing: Socket): void {
+    const token = readPairingToken();
+    if (!token) return;
+    this.log.info('Presenting the pairing token of the setup file');
+    pairing.timeout(15_000).emit(PairingRobotEvent.Redeem, { token } satisfies PairingRedeem, (err: Error | null, result?: PairingRedeemResult) => {
+      if (err || !result) { this.log.warn('Pairing token: no answer, presented again on the next connection'); return; }
+      if ('robotId' in result) { clearPairingToken(); this.log.info(`Pairing token accepted: robot ${result.robotId}`); return; }
+      if (result.error === PairingRedeemError.Invalid) {
+        clearPairingToken();
+        this.log.warn('Pairing token refused (used, expired or revoked): pair this robot with its code instead');
+      } else {
+        this.log.warn(`Pairing token not accepted now (${result.error}): presented again on the next connection`);
+      }
     });
   }
 

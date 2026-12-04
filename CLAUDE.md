@@ -29,6 +29,7 @@ src/
 ├── wifi/      # NetworkManager (nmcli): no network 45 s after boot → open setup hotspot veezbot-XXXX + captive portal (DNS → page)
 ├── maintenance/ # Physical presence: GPIO 26 jumper (boot or held 3 s), SD card file, MAINTENANCE=1; marker in VEEZBOT_HOME
 ├── ops/       # Handlers of the registry's `runsOn: 'robot'` ops (lib/src/ops)
+├── setup/     # veezbot-setup.json on the SD card (made on veezbot.com): server, camera, Wi-Fi applied at start; its pairing token presented on /pairing
 ├── remote/    # The owner on veezbot.com: ops relayed by the server (op:run), the local page's addresses reported on connect
 ├── cli/       # Node CLI (cli.js): a command per robot op, built from the registry; scripts/pi/veezbot forwards to it
 ├── socket/    # Socket.IO client → /robot namespace, auth signed per connection (signed-auth); handle() validates server payloads
